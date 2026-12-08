@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
-  <title>RCS Notulist Pro v3.1</title>
+  <title>RCS Notulist Pro v3.3</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/nosleep/0.12.0/NoSleep.min.js"></script>
   <style>
@@ -25,7 +25,7 @@
     <div class="max-w-2xl mx-auto flex flex-wrap justify-between items-center gap-2">
       <div>
         <h1 class="text-xl font-bold tracking-tight">RCS Notulist Pro</h1>
-        <p class="text-xs text-blue-200">Roer College Schöndeln • 2-Staps Pro Engine (v3.1)</p>
+        <p class="text-xs text-blue-200">Roer College Schöndeln • 2-Staps Pro Engine (v3.3)</p>
       </div>
       <div class="flex items-center gap-2">
         <span id="wakelock-badge" class="hidden text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-100 border border-emerald-400/40">
@@ -220,12 +220,12 @@
   </main>
 
   <footer class="text-center py-3 text-[11px] text-slate-400 border-t border-slate-200 bg-white">
-    Roer College Schöndeln • Strikt Vertrouwelijk • RCS Notulist Pro v3.1
+    Roer College Schöndeln • Strikt Vertrouwelijk • RCS Notulist Pro v3.3
   </footer>
 
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbyBI5zTIOvgkKYAFFR_TVyDZxRQb-KGqNNTc8QPyomiHRJkzW7oUnnRH9xlQmrp8AtHpA/exec";
-    const AUDIO_BITRATE = 64000; // 64 kbps Opus/AAC: heldere spraak ook op afstand (~115 MB per 4 uur)
+    const AUDIO_BITRATE = 64000;
     const CHUNK_MS = 5000;
 
     let mediaRecorder = null;
@@ -395,6 +395,16 @@
       els.wakeLockBadge.classList.add("hidden");
     }
 
+    // Activeer NoSleep / AudioContext alsnog bij de eerste muisklik na auto-start
+    document.addEventListener("click", () => {
+      if (isRecording || isProcessing) {
+        try { noSleep.enable(); } catch (e) {}
+        if (audioCtx && audioCtx.state === "suspended") {
+          try { audioCtx.resume(); } catch (e) {}
+        }
+      }
+    });
+
     document.addEventListener("visibilitychange", async () => {
       if (document.visibilityState === "visible" && (isRecording || isProcessing)) await enableWakeLock();
     });
@@ -427,6 +437,9 @@
       try {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         audioCtx = new AudioContextClass();
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
         const source = audioCtx.createMediaStreamSource(stream);
         analyser = audioCtx.createAnalyser();
         analyser.fftSize = 256;
@@ -451,7 +464,7 @@
               els.silenceWarning.classList.add("hidden");
               els.vuBar.className = "bg-emerald-500 h-2.5 rounded-full transition-all duration-75";
               els.vuLabel.innerText = "Spraak gedetecteerd";
-            } else if (Date.now() - lastSoundTimestamp > 30000) {
+            } else if (audioCtx && audioCtx.state === "running" && Date.now() - lastSoundTimestamp > 30000) {
               els.silenceWarning.classList.remove("hidden");
               els.vuBar.className = "bg-amber-500 h-2.5 rounded-full transition-all duration-75";
               els.vuLabel.innerText = "Stilte (>30s)";
@@ -487,6 +500,26 @@
         if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t;
       }
       return "";
+    }
+
+    function bepaalSchoneMimeType(rawMime, fileName) {
+      let clean = String(rawMime || "").split(";")[0].trim().toLowerCase();
+      if (clean === "video/webm") clean = "audio/webm";
+      if (clean === "audio/x-m4a" || clean === "audio/m4a" || clean === "video/mp4") clean = "audio/mp4";
+      if (clean === "audio/mp3") clean = "audio/mpeg";
+      if (clean === "audio/x-wav") clean = "audio/wav";
+
+      const geldig = ["audio/webm", "audio/mp4", "audio/mpeg", "audio/wav", "audio/ogg", "audio/aac", "audio/flac"];
+      if (geldig.includes(clean)) return clean;
+
+      const naam = String(fileName || "").toLowerCase();
+      if (naam.endsWith(".mp4") || naam.endsWith(".m4a")) return "audio/mp4";
+      if (naam.endsWith(".mp3")) return "audio/mpeg";
+      if (naam.endsWith(".wav")) return "audio/wav";
+      if (naam.endsWith(".ogg") || naam.endsWith(".opus")) return "audio/ogg";
+      if (naam.endsWith(".flac")) return "audio/flac";
+      if (naam.endsWith(".aac")) return "audio/aac";
+      return "audio/webm";
     }
 
     function getPin() { return localStorage.getItem("rcs_notulist_pin") || ""; }
@@ -542,13 +575,14 @@
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     }
 
-    function bepaalModus(seconden) {
+    function bepaalModus(seconden, bestandsGrootteBytes) {
       const gekozen = els.inputMode.value;
       if (gekozen === "lang" || gekozen === "standaard") return gekozen;
-      return seconden >= 4500 ? "lang" : "standaard";
+      if (seconden > 0) return seconden >= 4500 ? "lang" : "standaard";
+      return (bestandsGrootteBytes || 0) >= 25 * 1024 * 1024 ? "lang" : "standaard";
     }
 
-    async function startRecording() {
+    async function startRecording(isAutoStart = false) {
       try {
         const isRoomMode = els.audioProfile.value === "room";
         const audioConstraint = {
@@ -594,23 +628,25 @@
 
         mediaRecorder.onstop = async () => {
           stopVuMeter();
-          const mime = mediaRecorder.mimeType || "audio/webm";
+          const rawMime = mediaRecorder.mimeType || "audio/webm";
+          const ext = rawMime.includes("mp4") ? "mp4" : "webm";
+          const datum = new Date().toISOString().slice(0, 10);
+          const fileName = `RCS_Opname_${datum}_${Date.now()}.${ext}`;
+          const schoneMime = bepaalSchoneMimeType(rawMime, fileName);
+
           let chunks = await dbGetChunks(currentSessionId);
           if (!chunks || chunks.length === 0) chunks = memoryChunks;
 
-          const blob = new Blob(chunks, { type: mime });
-          const ext = mime.includes("mp4") ? "mp4" : "webm";
-          const datum = new Date().toISOString().slice(0, 10);
-          const fileName = `RCS_Opname_${datum}_${Date.now()}.${ext}`;
+          const blob = new Blob(chunks, { type: schoneMime });
 
           await startVerwerking({
             blob,
             fileName,
-            mimeType: mime,
+            mimeType: schoneMime,
             duurSeconden: timerSeconds,
             vergaderTitel: els.inputTitle.value.trim(),
             deelnemers: els.inputParticipants.value.trim(),
-            modus: bepaalModus(timerSeconds)
+            modus: bepaalModus(timerSeconds, blob.size)
           });
         };
 
@@ -618,6 +654,10 @@
         isRecording = true;
         isPaused = false;
         startVuMeter(activeStream);
+
+        if (isAutoStart && window.history && window.history.replaceState) {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
 
         timerInterval = setInterval(() => {
           if (!isPaused) {
@@ -649,13 +689,19 @@
         els.pauseBtn.classList.add("flex");
         els.micIcon.classList.add("hidden");
         els.stopIcon.classList.remove("hidden");
-        els.panelTitle.innerText = "Opname Actief";
+        els.panelTitle.innerText = isAutoStart ? "Direct Gestart • Opname Actief" : "Opname Actief";
         els.buttonLabel.innerText = "Stop & Verwerk";
         els.statusText.innerText = "Opname loopt — je kunt rustig vergaderen.";
         els.statusText.className = "text-red-600 font-bold text-base";
         els.subStatus.innerText = "64 kbps spraakopname • elke 5 seconden lokaal veiliggesteld.";
       } catch (err) {
-        alert("Microfoonfout: controleer of je browser microfoontoegang heeft.\n(" + err.message + ")");
+        if (isAutoStart) {
+          els.statusText.innerText = "Klik één keer op de rode knop om de microfoon te activeren.";
+          els.statusText.className = "text-amber-700 font-bold text-base";
+          els.subStatus.innerText = "Je browser vereist eenmalig een klik of microfoontoestemming ('Altijd toestaan').";
+        } else {
+          alert("Microfoonfout: controleer of je browser microfoontoegang heeft.\n(" + err.message + ")");
+        }
       }
     }
 
@@ -729,122 +775,140 @@
       els.statusText.className = "text-[#0f4c81] font-bold text-base";
 
       try {
+        const schoneMimeType = bepaalSchoneMimeType(ctx.mimeType, ctx.fileName);
+
         setProgress("1/5: Verbinden met Google Workspace...", "Sleutels en rechten ophalen", 5);
         const settings = await callAppsScript({ action: "getSettings" });
         if (!settings.success) throw new Error(settings.error || "Kon instellingen niet laden.");
 
-        setProgress("2/5: Audio uploaden naar Gemini AI...", `Bestand (${formatMB(ctx.blob.size)}) rechtstreeks verzenden`, 12);
-        const geminiInit = await fetch(`https://generativelanguage.googleapis.com/upload/v1beta/files?key=${settings.apiKey}`, {
-          method: "POST",
-          headers: {
-            "X-Goog-Upload-Protocol": "resumable",
-            "X-Goog-Upload-Command": "start",
-            "X-Goog-Upload-Header-Content-Length": String(ctx.blob.size),
-            "X-Goog-Upload-Header-Content-Type": ctx.mimeType,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({ file: { displayName: ctx.fileName } })
-        });
-        if (!geminiInit.ok) throw new Error("Gemini weigerde upload-initialisatie (" + geminiInit.status + ").");
-        const geminiUploadUrl = geminiInit.headers.get("X-Goog-Upload-URL");
-        if (!geminiUploadUrl) throw new Error("Geen Gemini upload-URL ontvangen.");
-
-        const geminiFile = await uploadWithProgress(
-          geminiUploadUrl,
-          "POST",
-          {
-            "X-Goog-Upload-Command": "upload, finalize",
-            "X-Goog-Upload-Offset": "0",
-            "Content-Type": "application/octet-stream"
-          },
-          ctx.blob,
-          (ratio) => setProgress("2/5: Audio uploaden naar Gemini AI...", `Verzonden: ${Math.round(ratio * 100)}% van ${formatMB(ctx.blob.size)}`, 12 + ratio * 38)
-        );
-
-        let audioUrl = "";
-        setProgress("3/5: Audio-archief opslaan in Drive...", "Kopie veiligstellen in de archiefmap", 52);
-        try {
+        setProgress("2/5: Audio veilig archiveren in Drive...", `Bestand (${formatMB(ctx.blob.size)}) opslaan in archiefmap`, 10);
+        let audioDriveUrl = ctx.audioDriveUrl || "";
+        if (!audioDriveUrl) {
           const driveInit = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable", {
             method: "POST",
-            headers: { "Authorization": `Bearer ${settings.token}`, "Content-Type": "application/json" },
+            headers: {
+              "Authorization": "Bearer " + settings.token,
+              "Content-Type": "application/json; charset=UTF-8",
+              "X-Upload-Content-Type": schoneMimeType,
+              "X-Upload-Content-Length": String(ctx.blob.size)
+            },
             body: JSON.stringify({ name: ctx.fileName, parents: [settings.archiefFolderId] })
           });
+          if (!driveInit.ok) throw new Error("Drive archivering geweigerd (" + driveInit.status + ").");
           const driveUploadUrl = driveInit.headers.get("Location");
-          if (driveUploadUrl) {
-            const driveFile = await uploadWithProgress(
-              driveUploadUrl,
-              "PUT",
-              { "Content-Type": ctx.mimeType },
-              ctx.blob,
-              (ratio) => setProgress("3/5: Audio-archief opslaan in Drive...", `Archief back-up: ${Math.round(ratio * 100)}%`, 52 + ratio * 18)
-            );
-            if (driveFile && driveFile.id) audioUrl = `https://drive.google.com/file/d/${driveFile.id}/view`;
+          const driveResult = await uploadWithProgress(
+            driveUploadUrl, "PUT", { "Content-Type": schoneMimeType }, ctx.blob,
+            (frac) => setProgress("2/5: Audio archiveren in Drive...", `${Math.round(frac * 100)}% van ${formatMB(ctx.blob.size)}`, 10 + frac * 30)
+          );
+          if (driveResult && driveResult.id) {
+            audioDriveUrl = `https://drive.google.com/file/d/${driveResult.id}/view`;
+            ctx.audioDriveUrl = audioDriveUrl;
           }
-        } catch (driveErr) { console.warn("Drive audio-archief overgeslagen:", driveErr); }
-
-        setProgress("4/5: Gemini indexeert audio...", "Bij een 4-uurs meeting kan dit 1 tot 2 minuten duren...", 72);
-        let isReady = false;
-        for (let attempt = 1; attempt <= 60; attempt++) {
-          const statusRes = await callAppsScript({ action: "checkGeminiFile", geminiFileName: geminiFile.file.name });
-          if (statusRes.success && statusRes.state === "ACTIVE") { isReady = true; break; }
-          if (statusRes.state === "FAILED") throw new Error("Gemini kon het audiobestand niet verwerken.");
-          setProgress("4/5: Gemini indexeert audio...", `Status: ${statusRes.state || "PROCESSING"} (controle ${attempt}/60)...`, Math.min(82, 72 + attempt * 0.4));
-          await new Promise(r => setTimeout(r, 5000));
         }
-        if (!isReady) throw new Error("Gemini deed te lang over het indexeren van het audiobestand.");
 
-        setProgress("5/5: 2-staps AI-analyse & Pro eindredactie...", "Stap A: transcriberen • Stap B: directienotulen & e-mail opstellen...", 88);
-        const eindResultaat = await callAppsScript({
+        let geminiFileUri = ctx.geminiFileUri || "";
+        let geminiFileName = ctx.geminiFileName || "";
+
+        if (!geminiFileUri || !geminiFileName) {
+          setProgress("3/5: Audio streamen naar Gemini AI...", "Directe hogesnelheidsupload naar Google AI", 42);
+          const gemInit = await fetch(`https://generativelanguage.googleapis.com/upload/v1beta/files?key=${settings.apiKey}`, {
+            method: "POST",
+            headers: {
+              "X-Goog-Upload-Protocol": "resumable",
+              "X-Goog-Upload-Command": "start",
+              "X-Goog-Upload-Header-Content-Length": String(ctx.blob.size),
+              "X-Goog-Upload-Header-Content-Type": schoneMimeType,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ file: { displayName: ctx.fileName } })
+          });
+          if (!gemInit.ok) throw new Error("Gemini upload-initialisatie geweigerd (" + gemInit.status + ").");
+          const gemUploadUrl = gemInit.headers.get("x-goog-upload-url") || gemInit.headers.get("X-Goog-Upload-URL");
+          if (!gemUploadUrl) throw new Error("Geen Gemini upload-URL ontvangen.");
+
+          const gemResult = await uploadWithProgress(
+            gemUploadUrl, "POST",
+            { "X-Goog-Upload-Command": "upload, finalize", "X-Goog-Upload-Offset": "0", "Content-Type": "application/octet-stream" },
+            ctx.blob,
+            (frac) => setProgress("3/5: Audio streamen naar Gemini AI...", `${Math.round(frac * 100)}% geüpload`, 42 + frac * 30)
+          );
+          geminiFileUri = gemResult.file.uri;
+          geminiFileName = gemResult.file.name;
+          ctx.geminiFileUri = geminiFileUri;
+          ctx.geminiFileName = geminiFileName;
+        }
+
+        setProgress("4/5: Gemini indexeert de audio...", "Even geduld terwijl het audiobestand wordt ingelezen", 75);
+        let ready = false;
+        for (let poging = 0; poging < 45; poging++) {
+          const check = await callAppsScript({ action: "checkGeminiFile", geminiFileName });
+          if (check.success && check.state === "ACTIVE") { ready = true; break; }
+          if (check.success && check.state === "FAILED") throw new Error("Gemini kon dit audiobestand niet decoderen.");
+          setProgress("4/5: Gemini indexeert de audio...", `Status: ${check.state || "PROCESSING"} (${poging * 4}s)`, Math.min(84, 75 + poging));
+          await new Promise(r => setTimeout(r, 4000));
+        }
+        if (!ready) throw new Error("Audio-indexering duurde te lang. Klik op 'Opnieuw proberen' om direct verder te gaan.");
+
+        setProgress(
+          "5/5: 2-Staps AI-Notulist aan het werk...",
+          "Stap A: Nauwkeurige transcriptie → Stap B: Gemini 2.5 Pro directie-redactie & mail (30–120 sec).",
+          88
+        );
+        els.progressBar.classList.add("animate-pulse");
+
+        const aiData = await callAppsScript({
           action: "processDirectUpload",
-          fileUri: geminiFile.file.uri,
-          geminiFileName: geminiFile.file.name,
-          mimeType: ctx.mimeType,
+          fileUri: geminiFileUri,
+          geminiFileName,
+          fileName: ctx.fileName,
+          mimeType: schoneMimeType,
           modus: ctx.modus,
           vergaderTitel: ctx.vergaderTitel,
           deelnemers: ctx.deelnemers,
-          duurTekst: ctx.duurSeconden ? formatTijd(ctx.duurSeconden) : "Geüpload bestand",
+          duurTekst: ctx.duurSeconden ? formatTijd(ctx.duurSeconden) : `Upload (${formatMB(ctx.blob.size)})`,
           duurSeconden: ctx.duurSeconden || 0,
-          audioUrl: audioUrl
+          audioUrl: audioDriveUrl
         });
 
-        if (!eindResultaat.success) throw new Error(eindResultaat.error || "Onbekende fout tijdens genereren van notulen.");
+        els.progressBar.classList.remove("animate-pulse");
+        if (!aiData.success) throw new Error(aiData.error || "Onbekende fout bij het genereren van de notulen.");
 
-        setProgress("Voltooid!", "Notulen opgeslagen en gemaild.", 100);
+        setProgress("Klaar!", "Document opgeslagen en e-mail verzonden.", 100);
         await dbClearAll();
         isProcessing = false;
         await disableWakeLock();
-        toonResultaat(eindResultaat);
+        toonResultaat(aiData);
 
-      } catch (fout) {
+      } catch (err) {
+        els.progressBar.classList.remove("animate-pulse");
         isProcessing = false;
         await disableWakeLock();
-        els.progressContainer.classList.add("hidden");
-        els.errorBox.classList.remove("hidden");
-        els.errorMessage.innerText = fout.message || String(fout);
-        els.panelTitle.innerText = "Herstelbaar Probleem";
-        els.statusText.innerText = "Upload of analyse onderbroken";
+        els.panelTitle.innerText = "Verwerking Gepauzeerd";
+        els.statusText.innerText = "Er ging iets mis tijdens de overdracht.";
         els.statusText.className = "text-red-600 font-bold text-base";
-        els.subStatus.innerText = "Je opname staat veilig in het geheugen. Probeer opnieuw of download de audio.";
+        els.subStatus.innerText = "Je volledige audio-opname staat nog veilig in je browser. Klik op 'Opnieuw proberen' of sla een lokale back-up op.";
+        els.errorMessage.innerText = err.message || String(err);
+        els.errorBox.classList.remove("hidden");
       }
     }
 
-    function toonResultaat(res) {
+    function toonResultaat(data) {
       els.progressContainer.classList.add("hidden");
-      els.panelTitle.innerText = "Succesvol Verwerkt";
-      els.statusText.innerText = "Notulen opgeslagen & gemaild!";
+      els.panelTitle.innerText = "Succesvol Afgerond";
+      els.statusText.innerText = data.titel || "Notulen zijn gereed!";
       els.statusText.className = "text-emerald-700 font-bold text-base";
-      els.subStatus.innerText = `AI-pipeline: ${res.model || "Gemini Pro"}`;
+      els.subStatus.innerText = `2-staps model: ${data.model || "Gemini Pro"} • E-mail met links is verzonden.`;
 
-      finalDocUrl = res.docUrl;
-      pendingTasks = res.tasks || [];
+      finalDocUrl = data.docUrl;
+      pendingTasks = Array.isArray(data.tasks) ? data.tasks : [];
 
-      els.resultTitle.innerText = res.titel || "Notulen Klaar & Gemaild!";
-      els.resultMeta.innerText = `${(res.besluiten || []).length} besluiten • ${pendingTasks.length} actiepunten • Mail met Drive-maplink verstuurd.`;
-      els.docLink.href = res.docUrl;
-      els.folderLink.href = res.folderUrl || "#";
+      els.resultTitle.innerText = "Notulen Klaar & Gemaild!";
+      els.resultMeta.innerText = `${(data.besluiten || []).length} besluit(en) • ${pendingTasks.length} actiepunt(en)`;
+      els.docLink.href = data.docUrl;
+      els.folderLink.href = data.folderUrl || "#";
 
-      if (res.audioUrl) {
-        els.audioLink.href = res.audioUrl;
+      if (data.audioUrl) {
+        els.audioLink.href = data.audioUrl;
         els.audioLink.classList.remove("hidden");
       } else {
         els.audioLink.classList.add("hidden");
@@ -853,20 +917,19 @@
       if (pendingTasks.length > 0) {
         els.tasksList.innerHTML = "";
         pendingTasks.forEach((t, idx) => {
-          const tekst = typeof t === "string" ? t : t.taak;
-          const meta = typeof t === "object"
-            ? [t.eigenaar ? `👤 ${t.eigenaar}` : "", t.deadline ? `📅 ${t.deadline}` : ""].filter(Boolean).join(" • ")
-            : "";
+          const taakTekst = typeof t === "string" ? t : t.taak;
+          const eigenaar = typeof t === "object" && t.eigenaar ? `👤 ${t.eigenaar}` : "";
+          const deadline = typeof t === "object" && t.deadline ? `📅 ${t.deadline}` : "";
           const label = document.createElement("label");
-          label.className = "flex items-start gap-2.5 p-2.5 bg-slate-50 hover:bg-blue-50 border border-slate-200 rounded-lg cursor-pointer text-xs";
+          label.className = "flex items-start gap-2.5 p-2.5 bg-slate-50 hover:bg-blue-50 border border-slate-200 rounded-lg cursor-pointer transition";
           label.innerHTML = `
-            <input type="checkbox" class="task-cb mt-0.5 accent-[#0f4c81]" data-index="${idx}" checked>
-            <div>
-              <div class="font-semibold text-slate-700"></div>
-              ${meta ? `<div class="text-[11px] text-slate-400 mt-0.5">${meta}</div>` : ""}
+            <input type="checkbox" class="task-cb mt-0.5 w-4 h-4 accent-[#0f4c81]" data-idx="${idx}" checked>
+            <div class="text-xs">
+              <div class="font-semibold text-slate-800"></div>
+              <div class="text-[11px] text-slate-500 mt-0.5">${[eigenaar, deadline].filter(Boolean).join(" • ")}</div>
             </div>
           `;
-          label.querySelector(".font-semibold").textContent = tekst;
+          label.querySelector(".font-semibold").innerText = taakTekst;
           els.tasksList.appendChild(label);
         });
         els.tasksPreview.classList.remove("hidden");
@@ -877,87 +940,114 @@
       els.resultBox.classList.remove("hidden");
     }
 
-    async function checkHerstelbareOpname() {
+    els.recordBtn.addEventListener("click", () => { if (!isRecording) startRecording(false); else stopRecording(); });
+    els.pauseBtn.addEventListener("click", () => { if (!isPaused) pauseRecording(); else resumeRecording(); });
+    els.pinBtn.addEventListener("click", vraagPin);
+
+    els.fileInput.addEventListener("change", (e) => {
+      if (e.target.files && e.target.files.length > 0) {
+        const f = e.target.files[0];
+        const schoneMime = bepaalSchoneMimeType(f.type, f.name);
+        startVerwerking({
+          blob: f,
+          fileName: f.name,
+          mimeType: schoneMime,
+          duurSeconden: 0,
+          vergaderTitel: els.inputTitle.value.trim(),
+          deelnemers: els.inputParticipants.value.trim(),
+          modus: bepaalModus(0, f.size)
+        });
+      }
+    });
+
+    els.retryBtn.addEventListener("click", () => { if (lastUploadContext) startVerwerking(lastUploadContext); });
+    els.downloadBackupBtn.addEventListener("click", () => {
+      if (lastUploadContext && lastUploadContext.blob) triggerDownload(lastUploadContext.blob, lastUploadContext.fileName);
+    });
+
+    els.syncBtn.addEventListener("click", async () => {
+      const checked = Array.from(document.querySelectorAll(".task-cb:checked")).map(cb => pendingTasks[Number(cb.dataset.idx)]);
+      if (checked.length === 0) return alert("Selecteer minimaal één actiepunt.");
+      els.syncBtn.disabled = true;
+      els.syncBtn.innerText = "⏳ Taken toevoegen aan Google Tasks...";
+      try {
+        const res = await callAppsScript({ action: "syncTasks", tasks: checked, docUrl: finalDocUrl });
+        if (res.success) {
+          els.syncBtn.innerText = `✅ ${res.count || checked.length} actiepunt(en) toegevoegd aan Google Tasks!`;
+          els.syncBtn.classList.replace("bg-emerald-600", "bg-slate-600");
+        } else {
+          throw new Error(res.error);
+        }
+      } catch (e) {
+        alert("Fout bij synchroniseren: " + e.message);
+        els.syncBtn.disabled = false;
+        els.syncBtn.innerText = "✅ Zet geselecteerde actiepunten in Google Tasks";
+      }
+    });
+
+    els.newMeetingBtn.addEventListener("click", () => {
+      window.location.href = window.location.pathname;
+    });
+
+    async function checkHerstelOpname() {
       const meta = await dbGetMeta();
       if (!meta || !meta.sessionId) return;
       const chunks = await dbGetChunks(meta.sessionId);
-      if (!chunks || chunks.length === 0) return;
+      if (!chunks || chunks.length === 0) { await dbClearAll(); return; }
 
-      const totalSize = chunks.reduce((acc, b) => acc + b.size, 0);
-      if (totalSize < 1000) return;
+      const totalSize = chunks.reduce((acc, b) => acc + (b.size || 0), 0);
+      if (totalSize < 1000) { await dbClearAll(); return; }
 
-      els.recoveryInfo.innerText = `Opname van ${new Date(meta.startedAt).toLocaleString("nl-NL")} (${formatMB(totalSize)}) staat veilig opgeslagen.`;
+      const datum = new Date(meta.startedAt || Date.now()).toLocaleString("nl-NL");
+      els.recoveryInfo.innerText = `Opname van ${datum} (${formatMB(totalSize)}, ca. ${formatTijd(meta.durationSeconds || 0)}) staat nog klaar.`;
       els.recoveryBanner.classList.remove("hidden");
 
-      const bouwHerstelBlob = () => new Blob(chunks, { type: meta.mimeType || "audio/webm" });
       const ext = (meta.mimeType || "").includes("mp4") ? "mp4" : "webm";
-      const fileName = `RCS_Herstel_${Date.now()}.${ext}`;
+      const fileName = `RCS_Herstel_${new Date(meta.startedAt || Date.now()).toISOString().slice(0, 10)}.${ext}`;
+      const schoneMime = bepaalSchoneMimeType(meta.mimeType, fileName);
 
-      els.recoverUploadBtn.onclick = async () => {
+      els.recoverUploadBtn.onclick = () => {
         els.recoveryBanner.classList.add("hidden");
-        await startVerwerking({
-          blob: bouwHerstelBlob(),
+        const blob = new Blob(chunks, { type: schoneMime });
+        startVerwerking({
+          blob,
           fileName,
-          mimeType: meta.mimeType || "audio/webm",
+          mimeType: schoneMime,
           duurSeconden: meta.durationSeconds || 0,
-          vergaderTitel: meta.title || "",
-          deelnemers: meta.participants || "",
+          vergaderTitel: meta.title || els.inputTitle.value.trim(),
+          deelnemers: meta.participants || els.inputParticipants.value.trim(),
           modus: meta.mode === "lang" || (meta.durationSeconds || 0) >= 4500 ? "lang" : "standaard"
         });
       };
-      els.recoverDownloadBtn.onclick = () => triggerDownload(bouwHerstelBlob(), fileName);
+
+      els.recoverDownloadBtn.onclick = () => {
+        const blob = new Blob(chunks, { type: schoneMime });
+        triggerDownload(blob, fileName);
+      };
+
       els.recoverDiscardBtn.onclick = async () => {
-        if (confirm("Weet je zeker dat je deze opgeslagen opname definitief wilt verwijderen?")) {
+        if (confirm("Deze teruggevonden lokale opname definitief wissen?")) {
           await dbClearAll();
           els.recoveryBanner.classList.add("hidden");
         }
       };
     }
 
-    els.recordBtn.addEventListener("click", () => { if (!isRecording) startRecording(); else stopRecording(); });
-    els.pauseBtn.addEventListener("click", () => { if (isPaused) resumeRecording(); else pauseRecording(); });
-    els.pinBtn.addEventListener("click", vraagPin);
+    (async function init() {
+      await laadMicrofoons();
+      await checkHerstelOpname();
 
-    els.fileInput.addEventListener("change", async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      await startVerwerking({
-        blob: file,
-        fileName: file.name,
-        mimeType: file.type || "audio/mp4",
-        duurSeconden: 0,
-        vergaderTitel: els.inputTitle.value.trim(),
-        deelnemers: els.inputParticipants.value.trim(),
-        modus: els.inputMode.value === "standaard" ? "standaard" : "lang"
-      });
-    });
-
-    els.retryBtn.addEventListener("click", () => { if (lastUploadContext) startVerwerking(lastUploadContext); });
-    els.downloadBackupBtn.addEventListener("click", () => { if (lastUploadContext) triggerDownload(lastUploadContext.blob, lastUploadContext.fileName); });
-
-    els.syncBtn.addEventListener("click", async () => {
-      const checkedIndices = Array.from(document.querySelectorAll(".task-cb:checked")).map(cb => Number(cb.dataset.index));
-      const geselecteerd = checkedIndices.map(i => pendingTasks[i]).filter(Boolean);
-      if (geselecteerd.length === 0) return alert("Selecteer minimaal één actiepunt.");
-
-      els.syncBtn.disabled = true;
-      els.syncBtn.innerText = "BEZIG MET SYNCHRONISEREN...";
-      try {
-        const res = await callAppsScript({ action: "syncTasks", tasks: geselecteerd, docUrl: finalDocUrl });
-        if (!res.success) throw new Error(res.error);
-        els.syncBtn.innerText = `✓ ${geselecteerd.length} ACTIEPUNT(EN) TOEGEVOEGD`;
-        els.syncBtn.classList.replace("bg-emerald-600", "bg-slate-400");
-      } catch (e) {
-        alert("Fout bij toevoegen: " + e.message);
-        els.syncBtn.disabled = false;
-        els.syncBtn.innerText = "OPNIEUW PROBEREN";
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("titel")) els.inputTitle.value = params.get("titel");
+      if (params.get("deelnemers")) els.inputParticipants.value = params.get("deelnemers");
+      if (params.get("modus") && ["auto", "lang", "standaard"].includes(params.get("modus"))) {
+        els.inputMode.value = params.get("modus");
       }
-    });
 
-    els.newMeetingBtn.addEventListener("click", () => window.location.reload());
-
-    laadMicrofoons();
-    checkHerstelbareOpname();
+      if (params.get("autostart") === "1" || params.get("autostart") === "true") {
+        setTimeout(() => startRecording(true), 250);
+      }
+    })();
   </script>
 </body>
 </html>
