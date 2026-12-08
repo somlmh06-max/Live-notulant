@@ -3,340 +3,1066 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
-  <title>RCS Notulist Pro (Production)</title>
+  <title>RCS Notulist Pro v3</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/nosleep/0.12.0/NoSleep.min.js"></script>
   <style>
-    @keyframes pulse-red { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.05); opacity: 0.8; box-shadow: 0 0 0 12px rgba(239, 68, 68, 0.3); } }
+    @keyframes pulse-red {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.5); }
+      50% { transform: scale(1.04); box-shadow: 0 0 0 14px rgba(220, 38, 38, 0); }
+    }
     .recording-active { animation: pulse-red 2s infinite; }
-    .paused-pulse { animation: pulse-orange 3s infinite; }
-    @keyframes pulse-orange { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; box-shadow: 0 0 0 8px rgba(245, 158, 11, 0.2); } }
+    .paused-pulse { animation: pulse-orange 2.5s infinite; }
+    @keyframes pulse-orange {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.65; }
+    }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col justify-between font-sans">
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col justify-between font-sans">
 
-  <header class="bg-[#0f4c81] text-white shadow-md py-4 px-6">
-    <div class="max-w-4xl mx-auto flex justify-between items-center">
-      <div><h1 class="text-xl font-bold tracking-tight">RCS Notulist Pro</h1><p class="text-xs text-slate-200/80">Directie-assistent • Workspace Connected</p></div>
+  <!-- HEADER -->
+  <header class="bg-[#0f4c81] text-white shadow-md py-4 px-5">
+    <div class="max-w-2xl mx-auto flex flex-wrap justify-between items-center gap-2">
+      <div>
+        <h1 class="text-xl font-bold tracking-tight">RCS Notulist Pro</h1>
+        <p class="text-xs text-blue-200">Roer College Schöndeln • 4-uurs Live &amp; Cloud Engine</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="wakelock-badge" class="hidden text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-100 border border-emerald-400/40">
+          🟢 Scherm blijft wakker
+        </span>
+        <button id="pin-btn" class="text-[11px] px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-blue-100 transition" title="Toegangscode (optioneel)">
+          🔒 PIN
+        </button>
+      </div>
     </div>
   </header>
 
-  <main class="flex-grow max-w-xl w-full mx-auto p-4 sm:p-6 flex flex-col justify-center">
+  <main class="flex-grow max-w-2xl w-full mx-auto p-4 sm:p-6 flex flex-col justify-center space-y-4">
+
+    <!-- HERSTELBALK BIJ ONAFGEMAAKTE OPNAME IN INDEXEDDB -->
+    <div id="recovery-banner" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-4 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-bold text-amber-900">💾 Onverwerkte opname teruggevonden!</h3>
+          <p id="recovery-info" class="text-xs text-amber-800 mt-0.5">Er staat nog een veilig opgeslagen opname in je browser.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="recover-upload-btn" class="bg-[#0f4c81] hover:bg-[#0c3c66] text-white text-xs font-bold px-3 py-2 rounded-lg">
+            🔄 Alsnog verwerken
+          </button>
+          <button id="recover-download-btn" class="bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold px-3 py-2 rounded-lg">
+            ⬇️ Download back-up
+          </button>
+          <button id="recover-discard-btn" class="text-xs text-amber-700 hover:text-red-600 px-2 py-2 font-semibold">
+            Wissen
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- HOOFDPANEEL -->
     <div class="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
-      
-      <div class="bg-slate-100 px-6 py-4 border-b border-slate-200 flex justify-between items-center">
-        <h2 id="panel-title" class="text-sm font-bold text-slate-500 uppercase tracking-wider">Vergadering Opnemen</h2>
-        <div id="timer" class="text-lg font-mono font-bold text-slate-400 hidden">00:00:00</div>
+
+      <!-- TOPBAR VAN KAART -->
+      <div class="bg-slate-50 px-6 py-4 border-b border-slate-200 flex justify-between items-center">
+        <div class="flex items-center gap-2">
+          <span id="live-dot" class="hidden w-2.5 h-2.5 rounded-full bg-red-600 animate-ping"></span>
+          <h2 id="panel-title" class="text-sm font-bold text-slate-600 uppercase tracking-wider">Vergadering Opnemen</h2>
+        </div>
+        <div class="text-right">
+          <div id="timer" class="text-xl font-mono font-bold text-slate-700 hidden">00:00:00</div>
+          <div id="size-indicator" class="text-[11px] font-mono text-slate-400 hidden">0,0 MB veilig lokaal</div>
+        </div>
       </div>
 
-      <div class="p-6 sm:p-8 space-y-6">
-        <div id="status-container" class="text-center space-y-2">
-          <p id="status-text" class="text-slate-600 font-medium">Klik op de microfoon om te starten.</p>
-          <p id="sub-status" class="text-xs text-slate-400">Het scherm blijft actief tijdens het opnemen.</p>
-        </div>
+      <div class="p-6 sm:p-7 space-y-6">
 
-        <div id="progress-container" class="space-y-2 hidden">
-          <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden border border-slate-200">
-            <div id="progress-bar" class="bg-[#0f4c81] h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+        <!-- VERGADEROPTIES (IN- EN UITKLAPBAAR) -->
+        <div id="meeting-options" class="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Onderwerp (optioneel)</label>
+              <input id="input-title" type="text" placeholder="Bijv. Directieoverleg Q4"
+                class="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-[#0f4c81]">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Deelnemers (voor naamherkenning)</label>
+              <input id="input-participants" type="text" placeholder="Bijv. Jan, Marieke, Peter"
+                class="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-[#0f4c81]">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Verslagmodus</label>
+              <select id="input-mode" class="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-[#0f4c81]">
+                <option value="auto" selected>Slim (automatisch naar 4-uurs modus boven 75 min)</option>
+                <option value="lang">Lange vergadering (1,5–4 uur: tijdstempels &amp; kernquotes)</option>
+                <option value="standaard">Standaard (volledig woordelijk transcript)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Microfoon</label>
+              <select id="mic-select" class="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-[#0f4c81]">
+                <option value="">Standaard microfoon</option>
+              </select>
+            </div>
           </div>
         </div>
 
-        <div class="flex flex-col items-center justify-center py-4">
+        <!-- STATUS & SILENCE WARNING -->
+        <div id="status-container" class="text-center space-y-1.5">
+          <p id="status-text" class="text-slate-700 font-semibold text-base">Klik op de rode knop om te starten.</p>
+          <p id="sub-status" class="text-xs text-slate-500">Audio wordt elke 5 seconden lokaal geback-upt tegen crashes (32 kbps spraak).</p>
+          <div id="silence-warning" class="hidden mt-2 bg-amber-50 border border-amber-300 text-amber-800 text-xs font-semibold px-3 py-2 rounded-lg">
+            ⚠️ Al 30 seconden geen geluid gedetecteerd. Staat je microfoon niet op mute?
+          </div>
+        </div>
+
+        <!-- LIVE VU-METER (GELUIDSNIVEAU) -->
+        <div id="vu-container" class="hidden space-y-1">
+          <div class="flex justify-between text-[11px] text-slate-400 font-medium">
+            <span>Microfoonsignaal</span>
+            <span id="vu-label">Actief</span>
+          </div>
+          <div class="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+            <div id="vu-bar" class="bg-emerald-500 h-2.5 rounded-full transition-all duration-75" style="width: 4%"></div>
+          </div>
+        </div>
+
+        <!-- VOORTGANGSBALK BIJ VERWERKING -->
+        <div id="progress-container" class="space-y-2 hidden">
+          <div class="flex justify-between text-xs font-semibold text-slate-600">
+            <span id="progress-step">Bezig...</span>
+            <span id="progress-pct">0%</span>
+          </div>
+          <div class="w-full bg-slate-200 rounded-full h-3 overflow-hidden">
+            <div id="progress-bar" class="bg-[#0f4c81] h-3 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- OPNAMEKNOPPEN -->
+        <div id="controls-container" class="flex flex-col items-center justify-center py-2">
           <div class="flex items-center justify-center gap-6">
-            
-            <button id="pause-btn" class="w-16 h-16 bg-amber-500 hover:bg-amber-600 text-white rounded-full items-center justify-center shadow-lg transition-all focus:outline-none hidden">
+            <button id="pause-btn" class="w-16 h-16 bg-amber-500 hover:bg-amber-600 text-white rounded-full items-center justify-center shadow-lg transition hidden" title="Pauzeren / Hervatten">
               <svg id="pause-icon" class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
               <svg id="play-icon" class="w-8 h-8 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
             </button>
 
-            <button id="record-btn" class="w-28 h-28 bg-red-600 hover:bg-red-700 text-white rounded-full flex flex-col items-center justify-center shadow-lg transition-all focus:outline-none">
-              <svg id="mic-icon" class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+            <button id="record-btn" class="w-28 h-28 bg-red-600 hover:bg-red-700 text-white rounded-full flex items-center justify-center shadow-xl transition transform hover:scale-105 active:scale-95 focus:outline-none">
+              <svg id="mic-icon" class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path></svg>
               <svg id="stop-icon" class="w-12 h-12 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H10a1 1 0 01-1-1v-4z"></path></svg>
             </button>
-
           </div>
-          
-          <p id="button-label" class="text-xs font-bold uppercase tracking-widest text-red-600 mt-4 text-center h-4">Start Opname</p>
+          <p id="button-label" class="text-xs font-bold uppercase tracking-widest text-red-600 mt-4">Start Opname</p>
         </div>
 
+        <!-- BESTAAND BESTAND UPLOADEN -->
+        <div id="upload-box" class="border-2 border-dashed border-slate-200 hover:border-[#0f4c81] rounded-xl p-4 text-center transition cursor-pointer bg-slate-50/70">
+          <input type="file" id="file-input" accept="audio/*,.mp3,.m4a,.wav,.webm,.ogg" class="hidden">
+          <label for="file-input" class="cursor-pointer block">
+            <span class="text-xs font-bold text-slate-600 block">📂 Of upload een bestaand audiobestand</span>
+            <span class="text-[11px] text-slate-400 block mt-0.5">MP3, M4A, WAV, WEBM of lokale back-up (tot 2 GB)</span>
+          </label>
+        </div>
+
+        <!-- FOUTVANGNET ZONDER DATAVERLIES -->
+        <div id="error-box" class="hidden bg-red-50 border border-red-200 rounded-xl p-4 space-y-3">
+          <div class="text-sm font-bold text-red-800">⚠️ Verwerking onderbroken — je audio is NIET verloren!</div>
+          <p id="error-message" class="text-xs text-red-700 font-mono bg-white/80 p-2 rounded border border-red-100 break-words"></p>
+          <div class="flex flex-wrap gap-2">
+            <button id="retry-btn" class="bg-[#0f4c81] hover:bg-[#0c3c66] text-white text-xs font-bold px-4 py-2.5 rounded-lg">
+              🔄 Opnieuw proberen
+            </button>
+            <button id="download-backup-btn" class="bg-white hover:bg-red-100 text-red-800 border border-red-300 text-xs font-bold px-4 py-2.5 rounded-lg">
+              💾 Download audio naar laptop
+            </button>
+          </div>
+        </div>
+
+        <!-- RESULTAATBOX -->
         <div id="result-box" class="hidden border-t border-slate-200 pt-6 space-y-4">
           <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-center">
-            <h4 class="text-emerald-800 font-bold text-sm">Notulen Klaar & Gemaild!</h4>
+            <h4 id="result-title" class="text-emerald-900 font-bold text-base">Notulen Klaar &amp; Gemaild!</h4>
+            <p id="result-meta" class="text-xs text-emerald-700 mt-1">De e-mail met alle links staat in je inbox.</p>
           </div>
-          <a id="doc-link" href="#" target="_blank" class="w-full bg-[#0f4c81] text-white font-bold py-3.5 px-4 rounded-xl text-center block text-sm tracking-wide uppercase">📄 Open Document</a>
-          <div id="tasks-preview" class="space-y-2 hidden">
-            <ul id="tasks-list" class="text-xs bg-slate-50 border border-slate-200 rounded-xl p-3 divide-y divide-slate-100 space-y-2"></ul>
-            <button id="sync-tasks-btn" class="w-full bg-emerald-600 text-white font-bold py-3 rounded-xl uppercase tracking-wider text-xs">Zet actiepunten in Google Tasks</button>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <a id="doc-link" href="#" target="_blank" class="bg-[#0f4c81] hover:bg-[#0c3c66] text-white font-bold py-3 px-4 rounded-xl text-center text-sm shadow transition">
+              📄 Open Notulen
+            </a>
+            <a id="folder-link" href="#" target="_blank" class="bg-blue-50 hover:bg-blue-100 text-[#0f4c81] border border-blue-200 font-bold py-3 px-4 rounded-xl text-center text-sm transition">
+              📁 Open Drive-map
+            </a>
           </div>
+
+          <a id="audio-link" href="#" target="_blank" class="hidden w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 px-4 rounded-xl text-center block text-xs transition">
+            🎧 Beluister gearchiveerde audio in Google Drive
+          </a>
+
+          <!-- ACTIEPUNTEN MET CHECKBOXES -->
+          <div id="tasks-preview" class="space-y-2.5 hidden">
+            <h5 class="text-xs font-bold uppercase text-slate-500 tracking-wider">Actiepunten selecteren voor Google Tasks</h5>
+            <div id="tasks-list" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+            <button id="sync-tasks-btn" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl uppercase tracking-wider text-xs transition shadow">
+              ✅ Zet geselecteerde actiepunten in Google Tasks
+            </button>
+          </div>
+
+          <button id="new-meeting-btn" class="w-full bg-white hover:bg-slate-50 text-slate-600 border border-slate-300 font-bold py-2.5 rounded-xl text-xs uppercase tracking-wider transition">
+            + Nieuwe vergadering starten
+          </button>
         </div>
 
       </div>
     </div>
+
+    <!-- 4-UURS CHECKLIST TIP -->
+    <div class="text-center text-[11px] text-slate-500 px-4">
+      Tip voor 4-uurs sessies: houd de laptop aan de oplader en zet Windows/macOS slaapstand op <strong>Nooit</strong> (op netstroom). Laat dit tabblad open.
+    </div>
   </main>
 
+  <footer class="text-center py-3 text-[11px] text-slate-400 border-t border-slate-200 bg-white">
+    Roer College Schöndeln • Strikt Vertrouwelijk • RCS Notulist Pro v3.0
+  </footer>
+
   <script>
+    // ==========================================
+    // CONFIGURATIE
+    // ==========================================
     const API_URL = "https://script.google.com/macros/s/AKfycbyBI5zTIOvgkKYAFFR_TVyDZxRQb-KGqNNTc8QPyomiHRJkzW7oUnnRH9xlQmrp8AtHpA/exec";
-    
-    let mediaRecorder, audioChunks = [];
-    let isRecording = false, isPaused = false;
-    let timerSeconds = 0, timerInterval;
+    const AUDIO_BITRATE = 32000; // 32 kbps Opus/AAC: haarscherpe spraak, ~57 MB per 4 uur!
+    const CHUNK_MS = 5000;       // Elke 5 sec wegschrijven naar IndexedDB
+
+    // ==========================================
+    // STATE
+    // ==========================================
+    let mediaRecorder = null;
+    let activeStream = null;
+    let memoryChunks = [];
+    let currentSessionId = null;
+    let totalBytesRecorded = 0;
+    let isRecording = false;
+    let isPaused = false;
+    let isProcessing = false;
+    let timerSeconds = 0;
+    let timerInterval = null;
+
+    let wakeLock = null;
     let noSleep = new NoSleep();
-    let pendingTasks = [], finalDocUrl = "";
 
-    const recordBtn = document.getElementById('record-btn');
-    const pauseBtn = document.getElementById('pause-btn');
-    const micIcon = document.getElementById('mic-icon');
-    const stopIcon = document.getElementById('stop-icon');
-    const pauseIcon = document.getElementById('pause-icon');
-    const playIcon = document.getElementById('play-icon');
-    const buttonLabel = document.getElementById('button-label');
-    const timerDisplay = document.getElementById('timer');
-    const statusText = document.getElementById('status-text');
-    const subStatus = document.getElementById('sub-status');
-    const progressContainer = document.getElementById('progress-container');
-    const progressBar = document.getElementById('progress-bar');
-    const resultBox = document.getElementById('result-box');
-    const docLink = document.getElementById('doc-link');
-    const tasksPreview = document.getElementById('tasks-preview');
-    const tasksList = document.getElementById('tasks-list');
-    const syncBtn = document.getElementById('sync-tasks-btn');
+    // Audio niveau meter
+    let audioCtx = null;
+    let analyser = null;
+    let vuAnimFrame = null;
+    let lastSoundTimestamp = Date.now();
 
-    async function callAppsScript(payload) {
-      const res = await fetch(API_URL, {
-        method: "POST", redirect: "follow",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload)
+    // Bewaar laatste blob voor retry/download bij netwerkfout
+    let lastUploadContext = null;
+    let finalDocUrl = "";
+    let pendingTasks = [];
+
+    // ==========================================
+    // DOM ELEMENTEN
+    // ==========================================
+    const els = {
+      recordBtn: document.getElementById('record-btn'),
+      pauseBtn: document.getElementById('pause-btn'),
+      micIcon: document.getElementById('mic-icon'),
+      stopIcon: document.getElementById('stop-icon'),
+      pauseIcon: document.getElementById('pause-icon'),
+      playIcon: document.getElementById('play-icon'),
+      buttonLabel: document.getElementById('button-label'),
+      timer: document.getElementById('timer'),
+      sizeIndicator: document.getElementById('size-indicator'),
+      liveDot: document.getElementById('live-dot'),
+      panelTitle: document.getElementById('panel-title'),
+      statusText: document.getElementById('status-text'),
+      subStatus: document.getElementById('sub-status'),
+      silenceWarning: document.getElementById('silence-warning'),
+      vuContainer: document.getElementById('vu-container'),
+      vuBar: document.getElementById('vu-bar'),
+      vuLabel: document.getElementById('vu-label'),
+      progressContainer: document.getElementById('progress-container'),
+      progressStep: document.getElementById('progress-step'),
+      progressPct: document.getElementById('progress-pct'),
+      progressBar: document.getElementById('progress-bar'),
+      uploadBox: document.getElementById('upload-box'),
+      fileInput: document.getElementById('file-input'),
+      errorBox: document.getElementById('error-box'),
+      errorMessage: document.getElementById('error-message'),
+      retryBtn: document.getElementById('retry-btn'),
+      downloadBackupBtn: document.getElementById('download-backup-btn'),
+      resultBox: document.getElementById('result-box'),
+      resultTitle: document.getElementById('result-title'),
+      resultMeta: document.getElementById('result-meta'),
+      docLink: document.getElementById('doc-link'),
+      folderLink: document.getElementById('folder-link'),
+      audioLink: document.getElementById('audio-link'),
+      tasksPreview: document.getElementById('tasks-preview'),
+      tasksList: document.getElementById('tasks-list'),
+      syncBtn: document.getElementById('sync-tasks-btn'),
+      newMeetingBtn: document.getElementById('new-meeting-btn'),
+      controlsContainer: document.getElementById('controls-container'),
+      meetingOptions: document.getElementById('meeting-options'),
+      inputTitle: document.getElementById('input-title'),
+      inputParticipants: document.getElementById('input-participants'),
+      inputMode: document.getElementById('input-mode'),
+      micSelect: document.getElementById('mic-select'),
+      wakeLockBadge: document.getElementById('wakelock-badge'),
+      pinBtn: document.getElementById('pin-btn'),
+      recoveryBanner: document.getElementById('recovery-banner'),
+      recoveryInfo: document.getElementById('recovery-info'),
+      recoverUploadBtn: document.getElementById('recover-upload-btn'),
+      recoverDownloadBtn: document.getElementById('recover-download-btn'),
+      recoverDiscardBtn: document.getElementById('recover-discard-btn')
+    };
+
+    // ==========================================
+    // INDEXEDDB: CRASH-RECOVERY OPSLAG
+    // ==========================================
+    const DB_NAME = "RCSNotulistDB_v3";
+    let dbPromise = null;
+
+    function openDB() {
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains("chunks")) {
+            db.createObjectStore("chunks", { keyPath: "id", autoIncrement: true });
+          }
+          if (!db.objectStoreNames.contains("meta")) {
+            db.createObjectStore("meta", { keyPath: "key" });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
       });
-      return await res.json();
+      return dbPromise;
     }
 
-    // --- SLIMME FORMAT KIEZER (NIEUW) ---
-    function getBestMimeType() {
-      const types = [
-        'audio/mp4',             // Perfect voor iOS/Safari en Gemini
-        'audio/webm;codecs=opus',// Perfect voor Chrome/Android en Gemini
-        'audio/webm',            // Universele fallback
-        'audio/ogg;codecs=opus'  // Alternatieve fallback
-      ];
-      for (let type of types) {
-        if (MediaRecorder.isTypeSupported(type)) {
-          console.log("Geselecteerd audio formaat: ", type);
-          return type;
+    async function dbSaveChunk(sessionId, blob) {
+      try {
+        const db = await openDB();
+        const tx = db.transaction("chunks", "readwrite");
+        tx.objectStore("chunks").add({ sessionId, blob, ts: Date.now() });
+      } catch (e) { console.warn("IndexedDB chunk-opslag mislukt:", e); }
+    }
+
+    async function dbSaveMeta(metaObj) {
+      try {
+        const db = await openDB();
+        const tx = db.transaction("meta", "readwrite");
+        tx.objectStore("meta").put({ key: "current", ...metaObj });
+      } catch (e) {}
+    }
+
+    async function dbGetMeta() {
+      try {
+        const db = await openDB();
+        return await new Promise((resolve) => {
+          const tx = db.transaction("meta", "readonly");
+          const req = tx.objectStore("meta").get("current");
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+      } catch (e) { return null; }
+    }
+
+    async function dbGetChunks(sessionId) {
+      try {
+        const db = await openDB();
+        return await new Promise((resolve) => {
+          const tx = db.transaction("chunks", "readonly");
+          const req = tx.objectStore("chunks").getAll();
+          req.onsuccess = () => {
+            const all = req.result || [];
+            resolve(sessionId ? all.filter(c => c.sessionId === sessionId).map(c => c.blob) : all.map(c => c.blob));
+          };
+          req.onerror = () => resolve([]);
+        });
+      } catch (e) { return []; }
+    }
+
+    async function dbClearAll() {
+      try {
+        const db = await openDB();
+        const tx = db.transaction(["chunks", "meta"], "readwrite");
+        tx.objectStore("chunks").clear();
+        tx.objectStore("meta").clear();
+      } catch (e) {}
+    }
+
+    // ==========================================
+    // WAKE LOCK (SCHERM WAKKER HOUDEN)
+    // ==========================================
+    async function enableWakeLock() {
+      try { noSleep.enable(); } catch (e) {}
+      if ("wakeLock" in navigator) {
+        try {
+          wakeLock = await navigator.wakeLock.request("screen");
+          els.wakeLockBadge.classList.remove("hidden");
+          els.wakeLockBadge.innerText = "🟢 Scherm blijft wakker";
+          wakeLock.addEventListener("release", () => {
+            if (isRecording || isProcessing) {
+              els.wakeLockBadge.innerText = "🟠 Wake Lock pauze (open tab)";
+            }
+          });
+        } catch (e) {
+          console.warn("Native Wake Lock niet beschikbaar, NoSleep actief:", e);
         }
       }
-      return ''; // Laat de browser default kiezen als niets wordt ondersteund
     }
 
-    // --- KNOP ACTIONS ---
-    recordBtn.addEventListener('click', async () => {
-      if (!isRecording) await startRecording(); else stopRecording();
+    async function disableWakeLock() {
+      try { noSleep.disable(); } catch (e) {}
+      if (wakeLock) {
+        try { await wakeLock.release(); } catch (e) {}
+        wakeLock = null;
+      }
+      els.wakeLockBadge.classList.add("hidden");
+    }
+
+    document.addEventListener("visibilitychange", async () => {
+      if (document.visibilityState === "visible" && (isRecording || isProcessing)) {
+        await enableWakeLock();
+      }
     });
 
-    pauseBtn.addEventListener('click', () => {
-      if (isPaused) resumeRecording(); else pauseRecording();
+    // Voorkom per ongeluk sluiten tijdens opname of upload
+    window.addEventListener("beforeunload", (e) => {
+      if (isRecording || isProcessing) {
+        e.preventDefault();
+        e.returnValue = "Er loopt nog een opname of upload. Weet je zeker dat je wilt afsluiten?";
+      }
     });
 
-    // --- OPNAME LOGICA ---
+    // ==========================================
+    // MICROFOONS & LIVE GELUIDSMETER
+    // ==========================================
+    async function laadMicrofoons() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const mics = devices.filter(d => d.kind === "audioinput");
+        const huidige = els.micSelect.value;
+        els.micSelect.innerHTML = `<option value="">Standaard microfoon</option>`;
+        mics.forEach((m, idx) => {
+          const opt = document.createElement("option");
+          opt.value = m.deviceId;
+          opt.text = m.label || `Microfoon ${idx + 1}`;
+          els.micSelect.appendChild(opt);
+        });
+        if (huidige) els.micSelect.value = huidige;
+      } catch (e) {}
+    }
+
+    function startVuMeter(stream) {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+        const source = audioCtx.createMediaStreamSource(stream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        source.connect(analyser);
+
+        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+        lastSoundTimestamp = Date.now();
+        els.vuContainer.classList.remove("hidden");
+
+        function updateMeter() {
+          if (!isRecording) return;
+          if (!isPaused) {
+            analyser.getByteFrequencyData(dataArray);
+            let sum = 0;
+            for (let i = 0; i < dataArray.length; i++) sum += dataArray[i];
+            const avg = sum / dataArray.length;
+            const pct = Math.min(100, Math.max(3, Math.round((avg / 90) * 100)));
+            els.vuBar.style.width = pct + "%";
+
+            if (avg > 4) {
+              lastSoundTimestamp = Date.now();
+              els.silenceWarning.classList.add("hidden");
+              els.vuBar.className = "bg-emerald-500 h-2.5 rounded-full transition-all duration-75";
+              els.vuLabel.innerText = "Spraak gedetecteerd";
+            } else if (Date.now() - lastSoundTimestamp > 30000) {
+              els.silenceWarning.classList.remove("hidden");
+              els.vuBar.className = "bg-amber-500 h-2.5 rounded-full transition-all duration-75";
+              els.vuLabel.innerText = "Stilte (>30s)";
+            }
+          }
+          vuAnimFrame = requestAnimationFrame(updateMeter);
+        }
+        updateMeter();
+      } catch (e) { console.warn("VU-meter overgeslagen:", e); }
+    }
+
+    function stopVuMeter() {
+      if (vuAnimFrame) cancelAnimationFrame(vuAnimFrame);
+      if (audioCtx) { try { audioCtx.close(); } catch (e) {} audioCtx = null; }
+      els.vuContainer.classList.add("hidden");
+      els.silenceWarning.classList.add("hidden");
+    }
+
+    // ==========================================
+    // HULPFUNCTIES
+    // ==========================================
+    function formatTijd(sec) {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      return [h, m, s].map(v => String(v).padStart(2, "0")).join(":");
+    }
+
+    function formatMB(bytes) {
+      return (bytes / (1024 * 1024)).toFixed(1).replace(".", ",") + " MB";
+    }
+
+    function getBestMimeType() {
+      const types = [
+        "audio/webm;codecs=opus",
+        "audio/mp4",
+        "audio/webm",
+        "audio/ogg;codecs=opus"
+      ];
+      for (let t of types) {
+        if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t;
+      }
+      return "";
+    }
+
+    function getPin() {
+      return localStorage.getItem("rcs_notulist_pin") || "";
+    }
+
+    function vraagPin() {
+      const p = prompt("Voer je optionele toegangscode (PIN) in (laat leeg als je geen APP_PIN hebt ingesteld):", getPin());
+      if (p !== null) {
+        localStorage.setItem("rcs_notulist_pin", p.trim());
+      }
+    }
+
+    async function callAppsScript(payload) {
+      const body = JSON.stringify({ ...payload, pin: getPin() });
+      const res = await fetch(API_URL, {
+        method: "POST",
+        redirect: "follow",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body
+      });
+      const json = await res.json();
+      if (json.authRequired) {
+        vraagPin();
+        throw new Error("Toegangscode vereist of onjuist. Vul je PIN in en klik op 'Opnieuw proberen'.");
+      }
+      return json;
+    }
+
+    function uploadWithProgress(url, method, headers, blob, onProgress) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open(method, url, true);
+        Object.keys(headers).forEach(k => xhr.setRequestHeader(k, headers[k]));
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable && onProgress) {
+            onProgress(e.loaded / e.total);
+          }
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try { resolve(JSON.parse(xhr.responseText || "{}")); }
+            catch (e) { resolve({}); }
+          } else {
+            reject(new Error(`Upload fout HTTP ${xhr.status}: ${(xhr.responseText || "").slice(0, 180)}`));
+          }
+        };
+        xhr.onerror = () => reject(new Error("Netwerkverbinding verbroken tijdens upload."));
+        xhr.send(blob);
+      });
+    }
+
+    function triggerDownload(blob, fileName) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    }
+
+    function bepaalModus(seconden) {
+      const gekozen = els.inputMode.value;
+      if (gekozen === "lang" || gekozen === "standaard") return gekozen;
+      return seconden >= 4500 ? "lang" : "standaard"; // > 75 minuten -> automatisch 4-uurs modus
+    }
+
+    // ==========================================
+    // OPNAME LOGICA
+    // ==========================================
     async function startRecording() {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        noSleep.enable();
-        
-        // Gebruik de slimme formaat kiezer
-        const bestMimeType = getBestMimeType();
-        let options = bestMimeType ? { mimeType: bestMimeType } : {};
-        
-        mediaRecorder = new MediaRecorder(stream, options);
-        audioChunks = [];
-        mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
-        
-        mediaRecorder.onstop = () => {
-          const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType });
-          const ext = (mediaRecorder.mimeType || '').includes('mp4') ? 'mp4' : 'webm';
-          const fileName = 'RCS_Audio_' + Date.now() + '.' + ext;
-          verwerkVergaderingZonderLimiet(blob, fileName, blob.type || 'audio/webm');
+        const audioConstraint = els.micSelect.value
+          ? { deviceId: { exact: els.micSelect.value }, echoCancellation: true, noiseSuppression: true }
+          : { echoCancellation: true, noiseSuppression: true };
+
+        activeStream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraint });
+        await laadMicrofoons();
+        await enableWakeLock();
+
+        const bestMime = getBestMimeType();
+        const options = { audioBitsPerSecond: AUDIO_BITRATE };
+        if (bestMime) options.mimeType = bestMime;
+
+        mediaRecorder = new MediaRecorder(activeStream, options);
+        memoryChunks = [];
+        totalBytesRecorded = 0;
+        currentSessionId = "sess_" + Date.now();
+        timerSeconds = 0;
+
+        await dbClearAll();
+        await dbSaveMeta({
+          sessionId: currentSessionId,
+          mimeType: mediaRecorder.mimeType || bestMime || "audio/webm",
+          startedAt: Date.now(),
+          durationSeconds: 0,
+          title: els.inputTitle.value.trim(),
+          participants: els.inputParticipants.value.trim(),
+          mode: els.inputMode.value
+        });
+
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) {
+            memoryChunks.push(e.data);
+            totalBytesRecorded += e.data.size;
+            els.sizeIndicator.innerText = formatMB(totalBytesRecorded) + " veilig lokaal";
+            dbSaveChunk(currentSessionId, e.data);
+          }
         };
 
-        mediaRecorder.start(1000); 
+        mediaRecorder.onstop = async () => {
+          stopVuMeter();
+          const mime = mediaRecorder.mimeType || "audio/webm";
+          let chunks = await dbGetChunks(currentSessionId);
+          if (!chunks || chunks.length === 0) chunks = memoryChunks;
+
+          const blob = new Blob(chunks, { type: mime });
+          const ext = mime.includes("mp4") ? "mp4" : "webm";
+          const datum = new Date().toISOString().slice(0, 10);
+          const fileName = `RCS_Opname_${datum}_${Date.now()}.${ext}`;
+
+          await startVerwerking({
+            blob,
+            fileName,
+            mimeType: mime,
+            duurSeconden: timerSeconds,
+            vergaderTitel: els.inputTitle.value.trim(),
+            deelnemers: els.inputParticipants.value.trim(),
+            modus: bepaalModus(timerSeconds)
+          });
+        };
+
+        mediaRecorder.start(CHUNK_MS);
         isRecording = true;
         isPaused = false;
-        
-        timerSeconds = 0;
+        startVuMeter(activeStream);
+
         timerInterval = setInterval(() => {
-          if(!isPaused) {
+          if (!isPaused) {
             timerSeconds++;
-            timerDisplay.innerText = [Math.floor(timerSeconds / 3600), Math.floor((timerSeconds % 3600) / 60), timerSeconds % 60].map(v => String(v).padStart(2, '0')).join(':');
+            els.timer.innerText = formatTijd(timerSeconds);
+            if (timerSeconds % 15 === 0) {
+              dbSaveMeta({
+                sessionId: currentSessionId,
+                mimeType: mediaRecorder.mimeType || "audio/webm",
+                startedAt: Date.now() - timerSeconds * 1000,
+                durationSeconds: timerSeconds,
+                title: els.inputTitle.value.trim(),
+                participants: els.inputParticipants.value.trim(),
+                mode: els.inputMode.value
+              });
+            }
           }
         }, 1000);
-        
-        // UI Updates voor Start
-        recordBtn.classList.add('bg-red-700', 'recording-active');
-        pauseBtn.classList.remove('hidden'); pauseBtn.classList.add('flex'); 
-        micIcon.classList.add('hidden'); stopIcon.classList.remove('hidden');
-        timerDisplay.classList.remove('hidden'); resultBox.classList.add('hidden');
-        buttonLabel.innerText = "Stop";
-        statusText.innerText = "Systeem luistert mee..."; statusText.classList.add('text-red-600', 'font-bold');
-        document.getElementById('panel-title').innerText = "Opname Actief";
+
+        // UI updates
+        els.recoveryBanner.classList.add("hidden");
+        els.errorBox.classList.add("hidden");
+        els.resultBox.classList.add("hidden");
+        els.uploadBox.classList.add("hidden");
+        els.liveDot.classList.remove("hidden");
+        els.timer.classList.remove("hidden");
+        els.sizeIndicator.classList.remove("hidden");
+        els.recordBtn.classList.add("bg-red-700", "recording-active");
+        els.pauseBtn.classList.remove("hidden");
+        els.pauseBtn.classList.add("flex");
+        els.micIcon.classList.add("hidden");
+        els.stopIcon.classList.remove("hidden");
+        els.panelTitle.innerText = "Opname Actief";
+        els.buttonLabel.innerText = "Stop & Verwerk";
+        els.statusText.innerText = "Opname loopt — je kunt rustig vergaderen.";
+        els.statusText.className = "text-red-600 font-bold text-base";
+        els.subStatus.innerText = "Elke 5 seconden lokaal veiliggesteld tegen browser- of stroomstoringen.";
       } catch (err) {
-        alert("Microfoonfout. Controleer of je browser toegang heeft tot de microfoon.");
+        alert("Microfoonfout: controleer of je browser microfoontoegang heeft.\n(" + err.message + ")");
       }
     }
 
     function pauseRecording() {
-      if (!mediaRecorder) return;
+      if (!mediaRecorder || mediaRecorder.state !== "recording") return;
       mediaRecorder.pause();
       isPaused = true;
-      
-      recordBtn.classList.remove('recording-active');
-      pauseBtn.classList.add('paused-pulse');
-      pauseIcon.classList.add('hidden'); playIcon.classList.remove('hidden');
-      timerDisplay.classList.add('text-amber-500'); timerDisplay.classList.remove('text-slate-400');
-      statusText.innerText = "Opname is gepauzeerd.";
-      statusText.classList.replace('text-red-600', 'text-amber-500');
-      buttonLabel.innerText = "Pauze";
-      buttonLabel.classList.replace('text-red-600', 'text-amber-500');
+      els.recordBtn.classList.remove("recording-active");
+      els.pauseBtn.classList.add("paused-pulse");
+      els.pauseIcon.classList.add("hidden");
+      els.playIcon.classList.remove("hidden");
+      els.liveDot.classList.add("hidden");
+      els.timer.classList.add("text-amber-500");
+      els.statusText.innerText = "Opname gepauzeerd.";
+      els.statusText.className = "text-amber-600 font-bold text-base";
     }
 
     function resumeRecording() {
-      if (!mediaRecorder) return;
+      if (!mediaRecorder || mediaRecorder.state !== "paused") return;
       mediaRecorder.resume();
       isPaused = false;
-      
-      recordBtn.classList.add('recording-active');
-      pauseBtn.classList.remove('paused-pulse');
-      playIcon.classList.add('hidden'); pauseIcon.classList.remove('hidden');
-      timerDisplay.classList.add('text-slate-400'); timerDisplay.classList.remove('text-amber-500');
-      statusText.innerText = "Systeem luistert weer mee...";
-      statusText.classList.replace('text-amber-500', 'text-red-600');
-      buttonLabel.innerText = "Stop";
-      buttonLabel.classList.replace('text-amber-500', 'text-red-600');
+      els.recordBtn.classList.add("recording-active");
+      els.pauseBtn.classList.remove("paused-pulse");
+      els.playIcon.classList.add("hidden");
+      els.pauseIcon.classList.remove("hidden");
+      els.liveDot.classList.remove("hidden");
+      els.timer.classList.remove("text-amber-500");
+      els.statusText.innerText = "Opname hervat.";
+      els.statusText.className = "text-red-600 font-bold text-base";
     }
 
     function stopRecording() {
-      if (!mediaRecorder) return;
-      if (mediaRecorder.state === "paused") mediaRecorder.resume(); 
-      mediaRecorder.stop();
-      mediaRecorder.stream.getTracks().forEach(t => t.stop()); 
-      noSleep.disable();
+      if (!mediaRecorder || !isRecording) return;
+      if (timerSeconds > 60 && !confirm(`Opname van ${formatTijd(timerSeconds)} stoppen en verwerken tot notulen?`)) {
+        return;
+      }
+      if (mediaRecorder.state === "paused") mediaRecorder.resume();
       clearInterval(timerInterval);
       isRecording = false;
       isPaused = false;
-      
-      recordBtn.classList.remove('bg-red-700', 'recording-active');
-      pauseBtn.classList.add('hidden'); pauseBtn.classList.remove('flex', 'paused-pulse');
-      micIcon.classList.remove('hidden'); stopIcon.classList.add('hidden');
-      buttonLabel.innerText = "Verwerken...";
-      buttonLabel.classList.replace('text-amber-500', 'text-red-600');
+      mediaRecorder.stop();
+      if (activeStream) activeStream.getTracks().forEach(t => t.stop());
+
+      els.liveDot.classList.add("hidden");
+      els.recordBtn.classList.remove("bg-red-700", "recording-active");
+      els.pauseBtn.classList.add("hidden");
+      els.pauseBtn.classList.remove("flex", "paused-pulse");
+      els.micIcon.classList.remove("hidden");
+      els.stopIcon.classList.add("hidden");
     }
 
-    function updateStatusUI(hoofdtekst, subtekst, percentage) {
-      statusText.innerText = hoofdtekst;
-      subStatus.innerText = subtekst;
-      progressBar.style.width = percentage + '%';
+    // ==========================================
+    // CLOUD OVERDRACHT + FRONTEND POLLING
+    // ==========================================
+    function setProgress(stepText, subText, pct) {
+      const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+      els.progressStep.innerText = stepText;
+      els.progressPct.innerText = clamped + "%";
+      els.progressBar.style.width = clamped + "%";
+      els.statusText.innerText = stepText;
+      els.subStatus.innerText = subText;
     }
 
-    // --- DIRECTE CLOUD UPLOAD ---
-    async function verwerkVergaderingZonderLimiet(audioBlob, bestandsNaam, mimeType) {
-      recordBtn.disabled = true; recordBtn.classList.add('opacity-40');
-      progressContainer.classList.remove('hidden');
-      document.getElementById('panel-title').innerText = "Cloud Overdracht";
-      progressBar.classList.add('animate-pulse', 'bg-emerald-600');
-      statusText.classList.remove('text-red-600', 'text-amber-500');
+    async function startVerwerking(ctx) {
+      lastUploadContext = ctx;
+      isProcessing = true;
+      await enableWakeLock();
+
+      els.errorBox.classList.add("hidden");
+      els.resultBox.classList.add("hidden");
+      els.uploadBox.classList.add("hidden");
+      els.controlsContainer.classList.add("hidden");
+      els.meetingOptions.classList.add("hidden");
+      els.progressContainer.classList.remove("hidden");
+      els.panelTitle.innerText = "Cloud Verwerking";
+      els.statusText.className = "text-[#0f4c81] font-bold text-base";
 
       try {
-        updateStatusUI("1/4: Netwerkconfiguratie laden...", "Verbinden met Google Workspace", 10);
-        const settingsRes = await fetch(API_URL, {
-          method: "POST", redirect: "follow", body: JSON.stringify({ action: "getSettings" })
-        });
-        const settings = await settingsRes.json();
-        if (!settings.success) throw new Error("Kon cloud-instellingen niet ophalen.");
+        // STAP 1: Instellingen ophalen
+        setProgress("1/5: Verbinden met Google Workspace...", "Sleutels en rechten ophalen", 5);
+        const settings = await callAppsScript({ action: "getSettings" });
+        if (!settings.success) throw new Error(settings.error || "Kon instellingen niet laden.");
 
-        updateStatusUI("2/4: Audio rechtstreeks uploaden...", "Directe link met AI Studio", 30);
+        // STAP 2: Resumable upload naar Gemini met live voortgang
+        setProgress("2/5: Audio uploaden naar Gemini AI...", `Bestand (${formatMB(ctx.blob.size)}) rechtstreeks verzenden`, 12);
         const geminiInit = await fetch(`https://generativelanguage.googleapis.com/upload/v1beta/files?key=${settings.apiKey}`, {
           method: "POST",
           headers: {
             "X-Goog-Upload-Protocol": "resumable",
             "X-Goog-Upload-Command": "start",
-            "X-Goog-Upload-Header-Content-Length": audioBlob.size,
-            "X-Goog-Upload-Header-Content-Type": mimeType,
+            "X-Goog-Upload-Header-Content-Length": String(ctx.blob.size),
+            "X-Goog-Upload-Header-Content-Type": ctx.mimeType,
             "Content-Type": "application/json"
           },
-          body: JSON.stringify({ file: { displayName: bestandsNaam } })
+          body: JSON.stringify({ file: { displayName: ctx.fileName } })
         });
-        
+        if (!geminiInit.ok) throw new Error("Gemini weigerde upload-initialisatie (" + geminiInit.status + ").");
         const geminiUploadUrl = geminiInit.headers.get("X-Goog-Upload-URL");
-        const geminiUpload = await fetch(geminiUploadUrl, {
-          method: "POST",
-          headers: {
+        if (!geminiUploadUrl) throw new Error("Geen Gemini upload-URL ontvangen.");
+
+        const geminiFile = await uploadWithProgress(
+          geminiUploadUrl,
+          "POST",
+          {
             "X-Goog-Upload-Command": "upload, finalize",
             "X-Goog-Upload-Offset": "0",
             "Content-Type": "application/octet-stream"
           },
-          body: audioBlob
-        });
-        const geminiFile = await geminiUpload.json();
+          ctx.blob,
+          (ratio) => setProgress("2/5: Audio uploaden naar Gemini AI...", `Verzonden: ${Math.round(ratio * 100)}% van ${formatMB(ctx.blob.size)}`, 12 + ratio * 38)
+        );
 
-        updateStatusUI("3/4: Back-up opslaan...", "Kopie bewaren in het archief", 65);
+        // STAP 3: Audio back-up naar Google Drive (en vang directe link op!)
+        let audioUrl = "";
+        setProgress("3/5: Audio-archief opslaan in Drive...", "Kopie veiligstellen in de archiefmap", 52);
         try {
-          const driveInit = await fetch(`https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable`, {
+          const driveInit = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable", {
             method: "POST",
-            headers: { "Authorization": `Bearer ${settings.token}`, "Content-Type": "application/json" },
-            body: JSON.stringify({ name: bestandsNaam, parents: [settings.archiefFolderId] })
+            headers: {
+              "Authorization": `Bearer ${settings.token}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ name: ctx.fileName, parents: [settings.archiefFolderId] })
           });
           const driveUploadUrl = driveInit.headers.get("Location");
-          if(driveUploadUrl) {
-            await fetch(driveUploadUrl, { method: "PUT", headers: { "Content-Type": mimeType }, body: audioBlob });
+          if (driveUploadUrl) {
+            const driveFile = await uploadWithProgress(
+              driveUploadUrl,
+              "PUT",
+              { "Content-Type": ctx.mimeType },
+              ctx.blob,
+              (ratio) => setProgress("3/5: Audio-archief opslaan in Drive...", `Archief back-up: ${Math.round(ratio * 100)}%`, 52 + ratio * 18)
+            );
+            if (driveFile && driveFile.id) {
+              audioUrl = `https://drive.google.com/file/d/${driveFile.id}/view`;
+            }
           }
-        } catch(e) { console.warn("Archief overgeslagen:", e); }
-
-        updateStatusUI("4/4: Vlijmscherpe analyse uitvoeren...", "Audio verwerken, even geduld...", 85);
-        const processResponse = await fetch(API_URL, {
-          method: "POST", redirect: "follow",
-          body: JSON.stringify({
-            action: "processDirectUpload",
-            fileUri: geminiFile.file.uri,
-            geminiFileName: geminiFile.file.name,
-            mimeType: mimeType
-          })
-        });
-        
-        const eindResultaat = await processResponse.json();
-        if (eindResultaat.success) {
-          finalDocUrl = eindResultaat.docUrl; 
-          pendingTasks = eindResultaat.tasks || [];
-          updateStatusUI("Voltooid", "Gereed", 100);
-          showSuccess();
-        } else {
-          throw new Error(eindResultaat.error);
+        } catch (driveErr) {
+          console.warn("Drive audio-archief overgeslagen:", driveErr);
         }
 
+        // STAP 4: Frontend Polling tot Gemini de audio heeft geïndexeerd (geen Apps Script timeout!)
+        setProgress("4/5: Gemini indexeert audio...", "Bij een 4-uurs meeting kan dit 1 tot 2 minuten duren...", 72);
+        let isReady = false;
+        for (let attempt = 1; attempt <= 60; attempt++) {
+          const statusRes = await callAppsScript({
+            action: "checkGeminiFile",
+            geminiFileName: geminiFile.file.name
+          });
+          if (statusRes.success && statusRes.state === "ACTIVE") {
+            isReady = true;
+            break;
+          }
+          if (statusRes.state === "FAILED") {
+            throw new Error("Gemini kon het audiobestand niet verwerken.");
+          }
+          setProgress("4/5: Gemini indexeert audio...", `Status: ${statusRes.state || "PROCESSING"} (controle ${attempt}/60)...`, Math.min(82, 72 + attempt * 0.4));
+          await new Promise(r => setTimeout(r, 5000));
+        }
+        if (!isReady) throw new Error("Gemini deed te lang over het indexeren van het audiobestand.");
+
+        // STAP 5: AI Analyse, Google Doc & HTML-mail genereren
+        setProgress("5/5: Directienotulen & e-mail opstellen...", `Modus: ${ctx.modus === "lang" ? "Lange vergadering (tijdstempels)" : "Volledig transcript"} — even geduld...`, 88);
+        const eindResultaat = await callAppsScript({
+          action: "processDirectUpload",
+          fileUri: geminiFile.file.uri,
+          geminiFileName: geminiFile.file.name,
+          mimeType: ctx.mimeType,
+          modus: ctx.modus,
+          vergaderTitel: ctx.vergaderTitel,
+          deelnemers: ctx.deelnemers,
+          duurTekst: ctx.duurSeconden ? formatTijd(ctx.duurSeconden) : "Geüpload bestand",
+          audioUrl: audioUrl
+        });
+
+        if (!eindResultaat.success) {
+          throw new Error(eindResultaat.error || "Onbekende fout tijdens genereren van notulen.");
+        }
+
+        setProgress("Voltooid!", "Notulen opgeslagen en gemaild.", 100);
+        await dbClearAll();
+        isProcessing = false;
+        await disableWakeLock();
+        toonResultaat(eindResultaat);
+
       } catch (fout) {
-        alert("⚠️ Fout opgetreden: " + fout.message); 
-        location.reload();
+        isProcessing = false;
+        await disableWakeLock();
+        els.progressContainer.classList.add("hidden");
+        els.errorBox.classList.remove("hidden");
+        els.errorMessage.innerText = fout.message || String(fout);
+        els.panelTitle.innerText = "Herstelbaar Probleem";
+        els.statusText.innerText = "Upload of analyse onderbroken";
+        els.statusText.className = "text-red-600 font-bold text-base";
+        els.subStatus.innerText = "Je opname staat veilig in het geheugen. Probeer opnieuw of download de audio.";
       }
     }
 
-    function showSuccess() {
-      progressContainer.classList.add('hidden'); recordBtn.classList.add('hidden'); pauseBtn.classList.add('hidden'); buttonLabel.classList.add('hidden'); timerDisplay.classList.add('hidden');
-      document.getElementById('panel-title').innerText = "Succesvol Verwerkt";
-      statusText.innerText = "Notulen zijn opgeslagen en gemaild!"; subStatus.innerText = "";
-      
-      docLink.href = finalDocUrl;
-      resultBox.classList.remove('hidden');
+    function toonResultaat(res) {
+      els.progressContainer.classList.add("hidden");
+      els.panelTitle.innerText = "Succesvol Verwerkt";
+      els.statusText.innerText = "Notulen opgeslagen & gemaild!";
+      els.statusText.className = "text-emerald-700 font-bold text-base";
+      els.subStatus.innerText = `Model: ${res.model || "Gemini AI"}`;
+
+      finalDocUrl = res.docUrl;
+      pendingTasks = res.tasks || [];
+
+      els.resultTitle.innerText = res.titel || "Notulen Klaar & Gemaild!";
+      els.resultMeta.innerText = `${(res.besluiten || []).length} besluiten • ${pendingTasks.length} actiepunten • Mail met Drive-maplink verstuurd.`;
+      els.docLink.href = res.docUrl;
+      els.folderLink.href = res.folderUrl || "#";
+
+      if (res.audioUrl) {
+        els.audioLink.href = res.audioUrl;
+        els.audioLink.classList.remove("hidden");
+      } else {
+        els.audioLink.classList.add("hidden");
+      }
 
       if (pendingTasks.length > 0) {
-        tasksList.innerHTML = pendingTasks.map(t => `<li class="py-1 flex items-start gap-2"><span class="text-emerald-500">✓</span> <span>${t}</span></li>`).join('');
-        tasksPreview.classList.remove('hidden');
+        els.tasksList.innerHTML = "";
+        pendingTasks.forEach((t, idx) => {
+          const tekst = typeof t === "string" ? t : t.taak;
+          const meta = typeof t === "object"
+            ? [t.eigenaar ? `👤 ${t.eigenaar}` : "", t.deadline ? `📅 ${t.deadline}` : ""].filter(Boolean).join(" • ")
+            : "";
+          const label = document.createElement("label");
+          label.className = "flex items-start gap-2.5 p-2.5 bg-slate-50 hover:bg-blue-50 border border-slate-200 rounded-lg cursor-pointer text-xs";
+          label.innerHTML = `
+            <input type="checkbox" class="task-cb mt-0.5 accent-[#0f4c81]" data-index="${idx}" checked>
+            <div>
+              <div class="font-semibold text-slate-700"></div>
+              ${meta ? `<div class="text-[11px] text-slate-400 mt-0.5">${meta}</div>` : ""}
+            </div>
+          `;
+          label.querySelector(".font-semibold").textContent = tekst;
+          els.tasksList.appendChild(label);
+        });
+        els.tasksPreview.classList.remove("hidden");
+      } else {
+        els.tasksPreview.classList.add("hidden");
       }
+
+      els.resultBox.classList.remove("hidden");
     }
 
-    syncBtn.addEventListener('click', async () => {
-      syncBtn.innerText = "BEZIG MET SYNCHRONISEREN..."; syncBtn.disabled = true;
-      try {
-        await callAppsScript({ action: "syncTasks", tasks: pendingTasks, docUrl: finalDocUrl });
-        syncBtn.innerText = "✓ TOEGEVOEGD AAN GOOGLE TASKS"; syncBtn.classList.replace('bg-emerald-600', 'bg-slate-400');
-      } catch(e) { alert("Fout bij syncen."); syncBtn.innerText = "PROBEER OPNIEUW"; syncBtn.disabled = false; }
+    // ==========================================
+    // CRASH-RECOVERY CHECK BIJ OPSTARTEN
+    // ==========================================
+    async function checkHerstelbareOpname() {
+      const meta = await dbGetMeta();
+      if (!meta || !meta.sessionId) return;
+      const chunks = await dbGetChunks(meta.sessionId);
+      if (!chunks || chunks.length === 0) return;
+
+      const totalSize = chunks.reduce((acc, b) => acc + b.size, 0);
+      if (totalSize < 1000) return;
+
+      els.recoveryInfo.innerText = `Opname van ${new Date(meta.startedAt).toLocaleString("nl-NL")} (${formatMB(totalSize)}) staat veilig opgeslagen.`;
+      els.recoveryBanner.classList.remove("hidden");
+
+      const bouwHerstelBlob = () => new Blob(chunks, { type: meta.mimeType || "audio/webm" });
+      const ext = (meta.mimeType || "").includes("mp4") ? "mp4" : "webm";
+      const fileName = `RCS_Herstel_${Date.now()}.${ext}`;
+
+      els.recoverUploadBtn.onclick = async () => {
+        els.recoveryBanner.classList.add("hidden");
+        await startVerwerking({
+          blob: bouwHerstelBlob(),
+          fileName,
+          mimeType: meta.mimeType || "audio/webm",
+          duurSeconden: meta.durationSeconds || 0,
+          vergaderTitel: meta.title || "",
+          deelnemers: meta.participants || "",
+          modus: meta.mode === "lang" || (meta.durationSeconds || 0) >= 4500 ? "lang" : "standaard"
+        });
+      };
+
+      els.recoverDownloadBtn.onclick = () => {
+        triggerDownload(bouwHerstelBlob(), fileName);
+      };
+
+      els.recoverDiscardBtn.onclick = async () => {
+        if (confirm("Weet je zeker dat je deze opgeslagen opname definitief wilt verwijderen?")) {
+          await dbClearAll();
+          els.recoveryBanner.classList.add("hidden");
+        }
+      };
+    }
+
+    // ==========================================
+    // EVENT LISTENERS
+    // ==========================================
+    els.recordBtn.addEventListener("click", () => {
+      if (!isRecording) startRecording(); else stopRecording();
     });
+
+    els.pauseBtn.addEventListener("click", () => {
+      if (isPaused) resumeRecording(); else pauseRecording();
+    });
+
+    els.pinBtn.addEventListener("click", vraagPin);
+
+    els.fileInput.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      await startVerwerking({
+        blob: file,
+        fileName: file.name,
+        mimeType: file.type || "audio/mp4",
+        duurSeconden: 0,
+        vergaderTitel: els.inputTitle.value.trim(),
+        deelnemers: els.inputParticipants.value.trim(),
+        modus: els.inputMode.value === "standaard" ? "standaard" : "lang"
+      });
+    });
+
+    els.retryBtn.addEventListener("click", () => {
+      if (lastUploadContext) startVerwerking(lastUploadContext);
+    });
+
+    els.downloadBackupBtn.addEventListener("click", () => {
+      if (lastUploadContext) triggerDownload(lastUploadContext.blob, lastUploadContext.fileName);
+    });
+
+    els.syncBtn.addEventListener("click", async () => {
+      const checkedIndices = Array.from(document.querySelectorAll(".task-cb:checked")).map(cb => Number(cb.dataset.index));
+      const geselecteerd = checkedIndices.map(i => pendingTasks[i]).filter(Boolean);
+      if (geselecteerd.length === 0) return alert("Selecteer minimaal één actiepunt.");
+
+      els.syncBtn.disabled = true;
+      els.syncBtn.innerText = "BEZIG MET SYNCHRONISEREN...";
+      try {
+        const res = await callAppsScript({ action: "syncTasks", tasks: geselecteerd, docUrl: finalDocUrl });
+        if (!res.success) throw new Error(res.error);
+        els.syncBtn.innerText = `✓ ${geselecteerd.length} ACTIEPUNT(EN) TOEGEVOEGD`;
+        els.syncBtn.classList.replace("bg-emerald-600", "bg-slate-400");
+      } catch (e) {
+        alert("Fout bij toevoegen: " + e.message);
+        els.syncBtn.disabled = false;
+        els.syncBtn.innerText = "OPNIEUW PROBEREN";
+      }
+    });
+
+    els.newMeetingBtn.addEventListener("click", () => {
+      window.location.reload();
+    });
+
+    // Initialisatie
+    laadMicrofoons();
+    checkHerstelbareOpname();
   </script>
 </body>
 </html>
