@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
-  <title>RCS Notulist Pro v3</title>
+  <title>RCS Notulist Pro v3.1</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/nosleep/0.12.0/NoSleep.min.js"></script>
   <style>
@@ -21,12 +21,11 @@
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col justify-between font-sans">
 
-  <!-- HEADER -->
   <header class="bg-[#0f4c81] text-white shadow-md py-4 px-5">
     <div class="max-w-2xl mx-auto flex flex-wrap justify-between items-center gap-2">
       <div>
         <h1 class="text-xl font-bold tracking-tight">RCS Notulist Pro</h1>
-        <p class="text-xs text-blue-200">Roer College Schöndeln • 4-uurs Live &amp; Cloud Engine</p>
+        <p class="text-xs text-blue-200">Roer College Schöndeln • 2-Staps Pro Engine (v3.1)</p>
       </div>
       <div class="flex items-center gap-2">
         <span id="wakelock-badge" class="hidden text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-100 border border-emerald-400/40">
@@ -41,7 +40,6 @@
 
   <main class="flex-grow max-w-2xl w-full mx-auto p-4 sm:p-6 flex flex-col justify-center space-y-4">
 
-    <!-- HERSTELBALK BIJ ONAFGEMAAKTE OPNAME IN INDEXEDDB -->
     <div id="recovery-banner" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-4 shadow-sm">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -62,10 +60,8 @@
       </div>
     </div>
 
-    <!-- HOOFDPANEEL -->
     <div class="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
 
-      <!-- TOPBAR VAN KAART -->
       <div class="bg-slate-50 px-6 py-4 border-b border-slate-200 flex justify-between items-center">
         <div class="flex items-center gap-2">
           <span id="live-dot" class="hidden w-2.5 h-2.5 rounded-full bg-red-600 animate-ping"></span>
@@ -79,7 +75,6 @@
 
       <div class="p-6 sm:p-7 space-y-6">
 
-        <!-- VERGADEROPTIES (IN- EN UITKLAPBAAR) -->
         <div id="meeting-options" class="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-3">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -89,7 +84,7 @@
             </div>
             <div>
               <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Deelnemers (voor naamherkenning)</label>
-              <input id="input-participants" type="text" placeholder="Bijv. Jan, Marieke, Peter"
+              <input id="input-participants" type="text" placeholder="Bijv. Marcel, Jan, Marieke"
                 class="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-[#0f4c81]">
             </div>
           </div>
@@ -104,24 +99,30 @@
               </select>
             </div>
             <div>
-              <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Microfoon</label>
-              <select id="mic-select" class="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-[#0f4c81]">
-                <option value="">Standaard microfoon</option>
+              <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Audio-profiel</label>
+              <select id="audio-profile" class="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-[#0f4c81]">
+                <option value="room" selected>Vergaderruimte (helderst voor stemmen op afstand)</option>
+                <option value="solo">Rumoerige ruimte (ruisonderdrukking aan)</option>
               </select>
             </div>
           </div>
+
+          <div>
+            <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Microfoon</label>
+            <select id="mic-select" class="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-[#0f4c81]">
+              <option value="">Standaard microfoon</option>
+            </select>
+          </div>
         </div>
 
-        <!-- STATUS & SILENCE WARNING -->
         <div id="status-container" class="text-center space-y-1.5">
           <p id="status-text" class="text-slate-700 font-semibold text-base">Klik op de rode knop om te starten.</p>
-          <p id="sub-status" class="text-xs text-slate-500">Audio wordt elke 5 seconden lokaal geback-upt tegen crashes (32 kbps spraak).</p>
+          <p id="sub-status" class="text-xs text-slate-500">Hoge spraakkwaliteit (64 kbps) met 5-sec lokale crash-back-up (~115 MB per 4 uur).</p>
           <div id="silence-warning" class="hidden mt-2 bg-amber-50 border border-amber-300 text-amber-800 text-xs font-semibold px-3 py-2 rounded-lg">
             ⚠️ Al 30 seconden geen geluid gedetecteerd. Staat je microfoon niet op mute?
           </div>
         </div>
 
-        <!-- LIVE VU-METER (GELUIDSNIVEAU) -->
         <div id="vu-container" class="hidden space-y-1">
           <div class="flex justify-between text-[11px] text-slate-400 font-medium">
             <span>Microfoonsignaal</span>
@@ -132,7 +133,6 @@
           </div>
         </div>
 
-        <!-- VOORTGANGSBALK BIJ VERWERKING -->
         <div id="progress-container" class="space-y-2 hidden">
           <div class="flex justify-between text-xs font-semibold text-slate-600">
             <span id="progress-step">Bezig...</span>
@@ -143,7 +143,6 @@
           </div>
         </div>
 
-        <!-- OPNAMEKNOPPEN -->
         <div id="controls-container" class="flex flex-col items-center justify-center py-2">
           <div class="flex items-center justify-center gap-6">
             <button id="pause-btn" class="w-16 h-16 bg-amber-500 hover:bg-amber-600 text-white rounded-full items-center justify-center shadow-lg transition hidden" title="Pauzeren / Hervatten">
@@ -159,7 +158,6 @@
           <p id="button-label" class="text-xs font-bold uppercase tracking-widest text-red-600 mt-4">Start Opname</p>
         </div>
 
-        <!-- BESTAAND BESTAND UPLOADEN -->
         <div id="upload-box" class="border-2 border-dashed border-slate-200 hover:border-[#0f4c81] rounded-xl p-4 text-center transition cursor-pointer bg-slate-50/70">
           <input type="file" id="file-input" accept="audio/*,.mp3,.m4a,.wav,.webm,.ogg" class="hidden">
           <label for="file-input" class="cursor-pointer block">
@@ -168,7 +166,6 @@
           </label>
         </div>
 
-        <!-- FOUTVANGNET ZONDER DATAVERLIES -->
         <div id="error-box" class="hidden bg-red-50 border border-red-200 rounded-xl p-4 space-y-3">
           <div class="text-sm font-bold text-red-800">⚠️ Verwerking onderbroken — je audio is NIET verloren!</div>
           <p id="error-message" class="text-xs text-red-700 font-mono bg-white/80 p-2 rounded border border-red-100 break-words"></p>
@@ -182,7 +179,6 @@
           </div>
         </div>
 
-        <!-- RESULTAATBOX -->
         <div id="result-box" class="hidden border-t border-slate-200 pt-6 space-y-4">
           <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-center">
             <h4 id="result-title" class="text-emerald-900 font-bold text-base">Notulen Klaar &amp; Gemaild!</h4>
@@ -202,7 +198,6 @@
             🎧 Beluister gearchiveerde audio in Google Drive
           </a>
 
-          <!-- ACTIEPUNTEN MET CHECKBOXES -->
           <div id="tasks-preview" class="space-y-2.5 hidden">
             <h5 class="text-xs font-bold uppercase text-slate-500 tracking-wider">Actiepunten selecteren voor Google Tasks</h5>
             <div id="tasks-list" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
@@ -219,27 +214,20 @@
       </div>
     </div>
 
-    <!-- 4-UURS CHECKLIST TIP -->
     <div class="text-center text-[11px] text-slate-500 px-4">
-      Tip voor 4-uurs sessies: houd de laptop aan de oplader en zet Windows/macOS slaapstand op <strong>Nooit</strong> (op netstroom). Laat dit tabblad open.
+      Tip voor 4-uurs sessies: houd de laptop aan de oplader en zet slaapstand op <strong>Nooit</strong> (op netstroom). Gebruik audio-profiel <strong>Vergaderruimte</strong> als sprekers op afstand zitten.
     </div>
   </main>
 
   <footer class="text-center py-3 text-[11px] text-slate-400 border-t border-slate-200 bg-white">
-    Roer College Schöndeln • Strikt Vertrouwelijk • RCS Notulist Pro v3.0
+    Roer College Schöndeln • Strikt Vertrouwelijk • RCS Notulist Pro v3.1
   </footer>
 
   <script>
-    // ==========================================
-    // CONFIGURATIE
-    // ==========================================
     const API_URL = "https://script.google.com/macros/s/AKfycbyBI5zTIOvgkKYAFFR_TVyDZxRQb-KGqNNTc8QPyomiHRJkzW7oUnnRH9xlQmrp8AtHpA/exec";
-    const AUDIO_BITRATE = 32000; // 32 kbps Opus/AAC: haarscherpe spraak, ~57 MB per 4 uur!
-    const CHUNK_MS = 5000;       // Elke 5 sec wegschrijven naar IndexedDB
+    const AUDIO_BITRATE = 64000; // 64 kbps Opus/AAC: heldere spraak ook op afstand (~115 MB per 4 uur)
+    const CHUNK_MS = 5000;
 
-    // ==========================================
-    // STATE
-    // ==========================================
     let mediaRecorder = null;
     let activeStream = null;
     let memoryChunks = [];
@@ -254,20 +242,15 @@
     let wakeLock = null;
     let noSleep = new NoSleep();
 
-    // Audio niveau meter
     let audioCtx = null;
     let analyser = null;
     let vuAnimFrame = null;
     let lastSoundTimestamp = Date.now();
 
-    // Bewaar laatste blob voor retry/download bij netwerkfout
     let lastUploadContext = null;
     let finalDocUrl = "";
     let pendingTasks = [];
 
-    // ==========================================
-    // DOM ELEMENTEN
-    // ==========================================
     const els = {
       recordBtn: document.getElementById('record-btn'),
       pauseBtn: document.getElementById('pause-btn'),
@@ -311,6 +294,7 @@
       inputTitle: document.getElementById('input-title'),
       inputParticipants: document.getElementById('input-participants'),
       inputMode: document.getElementById('input-mode'),
+      audioProfile: document.getElementById('audio-profile'),
       micSelect: document.getElementById('mic-select'),
       wakeLockBadge: document.getElementById('wakelock-badge'),
       pinBtn: document.getElementById('pin-btn'),
@@ -321,9 +305,6 @@
       recoverDiscardBtn: document.getElementById('recover-discard-btn')
     };
 
-    // ==========================================
-    // INDEXEDDB: CRASH-RECOVERY OPSLAG
-    // ==========================================
     const DB_NAME = "RCSNotulistDB_v3";
     let dbPromise = null;
 
@@ -333,12 +314,8 @@
         const req = indexedDB.open(DB_NAME, 1);
         req.onupgradeneeded = (e) => {
           const db = e.target.result;
-          if (!db.objectStoreNames.contains("chunks")) {
-            db.createObjectStore("chunks", { keyPath: "id", autoIncrement: true });
-          }
-          if (!db.objectStoreNames.contains("meta")) {
-            db.createObjectStore("meta", { keyPath: "key" });
-          }
+          if (!db.objectStoreNames.contains("chunks")) db.createObjectStore("chunks", { keyPath: "id", autoIncrement: true });
+          if (!db.objectStoreNames.contains("meta")) db.createObjectStore("meta", { keyPath: "key" });
         };
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error);
@@ -351,7 +328,7 @@
         const db = await openDB();
         const tx = db.transaction("chunks", "readwrite");
         tx.objectStore("chunks").add({ sessionId, blob, ts: Date.now() });
-      } catch (e) { console.warn("IndexedDB chunk-opslag mislukt:", e); }
+      } catch (e) {}
     }
 
     async function dbSaveMeta(metaObj) {
@@ -398,9 +375,6 @@
       } catch (e) {}
     }
 
-    // ==========================================
-    // WAKE LOCK (SCHERM WAKKER HOUDEN)
-    // ==========================================
     async function enableWakeLock() {
       try { noSleep.enable(); } catch (e) {}
       if ("wakeLock" in navigator) {
@@ -409,32 +383,22 @@
           els.wakeLockBadge.classList.remove("hidden");
           els.wakeLockBadge.innerText = "🟢 Scherm blijft wakker";
           wakeLock.addEventListener("release", () => {
-            if (isRecording || isProcessing) {
-              els.wakeLockBadge.innerText = "🟠 Wake Lock pauze (open tab)";
-            }
+            if (isRecording || isProcessing) els.wakeLockBadge.innerText = "🟠 Wake Lock pauze (open tab)";
           });
-        } catch (e) {
-          console.warn("Native Wake Lock niet beschikbaar, NoSleep actief:", e);
-        }
+        } catch (e) {}
       }
     }
 
     async function disableWakeLock() {
       try { noSleep.disable(); } catch (e) {}
-      if (wakeLock) {
-        try { await wakeLock.release(); } catch (e) {}
-        wakeLock = null;
-      }
+      if (wakeLock) { try { await wakeLock.release(); } catch (e) {} wakeLock = null; }
       els.wakeLockBadge.classList.add("hidden");
     }
 
     document.addEventListener("visibilitychange", async () => {
-      if (document.visibilityState === "visible" && (isRecording || isProcessing)) {
-        await enableWakeLock();
-      }
+      if (document.visibilityState === "visible" && (isRecording || isProcessing)) await enableWakeLock();
     });
 
-    // Voorkom per ongeluk sluiten tijdens opname of upload
     window.addEventListener("beforeunload", (e) => {
       if (isRecording || isProcessing) {
         e.preventDefault();
@@ -442,9 +406,6 @@
       }
     });
 
-    // ==========================================
-    // MICROFOONS & LIVE GELUIDSMETER
-    // ==========================================
     async function laadMicrofoons() {
       if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
       try {
@@ -499,7 +460,7 @@
           vuAnimFrame = requestAnimationFrame(updateMeter);
         }
         updateMeter();
-      } catch (e) { console.warn("VU-meter overgeslagen:", e); }
+      } catch (e) {}
     }
 
     function stopVuMeter() {
@@ -509,9 +470,6 @@
       els.silenceWarning.classList.add("hidden");
     }
 
-    // ==========================================
-    // HULPFUNCTIES
-    // ==========================================
     function formatTijd(sec) {
       const h = Math.floor(sec / 3600);
       const m = Math.floor((sec % 3600) / 60);
@@ -524,27 +482,17 @@
     }
 
     function getBestMimeType() {
-      const types = [
-        "audio/webm;codecs=opus",
-        "audio/mp4",
-        "audio/webm",
-        "audio/ogg;codecs=opus"
-      ];
+      const types = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg;codecs=opus"];
       for (let t of types) {
         if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t;
       }
       return "";
     }
 
-    function getPin() {
-      return localStorage.getItem("rcs_notulist_pin") || "";
-    }
-
+    function getPin() { return localStorage.getItem("rcs_notulist_pin") || ""; }
     function vraagPin() {
       const p = prompt("Voer je optionele toegangscode (PIN) in (laat leeg als je geen APP_PIN hebt ingesteld):", getPin());
-      if (p !== null) {
-        localStorage.setItem("rcs_notulist_pin", p.trim());
-      }
+      if (p !== null) localStorage.setItem("rcs_notulist_pin", p.trim());
     }
 
     async function callAppsScript(payload) {
@@ -569,14 +517,11 @@
         xhr.open(method, url, true);
         Object.keys(headers).forEach(k => xhr.setRequestHeader(k, headers[k]));
         xhr.upload.onprogress = (e) => {
-          if (e.lengthComputable && onProgress) {
-            onProgress(e.loaded / e.total);
-          }
+          if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total);
         };
         xhr.onload = () => {
           if (xhr.status >= 200 && xhr.status < 300) {
-            try { resolve(JSON.parse(xhr.responseText || "{}")); }
-            catch (e) { resolve({}); }
+            try { resolve(JSON.parse(xhr.responseText || "{}")); } catch (e) { resolve({}); }
           } else {
             reject(new Error(`Upload fout HTTP ${xhr.status}: ${(xhr.responseText || "").slice(0, 180)}`));
           }
@@ -600,17 +545,18 @@
     function bepaalModus(seconden) {
       const gekozen = els.inputMode.value;
       if (gekozen === "lang" || gekozen === "standaard") return gekozen;
-      return seconden >= 4500 ? "lang" : "standaard"; // > 75 minuten -> automatisch 4-uurs modus
+      return seconden >= 4500 ? "lang" : "standaard";
     }
 
-    // ==========================================
-    // OPNAME LOGICA
-    // ==========================================
     async function startRecording() {
       try {
-        const audioConstraint = els.micSelect.value
-          ? { deviceId: { exact: els.micSelect.value }, echoCancellation: true, noiseSuppression: true }
-          : { echoCancellation: true, noiseSuppression: true };
+        const isRoomMode = els.audioProfile.value === "room";
+        const audioConstraint = {
+          echoCancellation: !isRoomMode,
+          noiseSuppression: !isRoomMode,
+          autoGainControl: true
+        };
+        if (els.micSelect.value) audioConstraint.deviceId = { exact: els.micSelect.value };
 
         activeStream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraint });
         await laadMicrofoons();
@@ -691,7 +637,6 @@
           }
         }, 1000);
 
-        // UI updates
         els.recoveryBanner.classList.add("hidden");
         els.errorBox.classList.add("hidden");
         els.resultBox.classList.add("hidden");
@@ -708,7 +653,7 @@
         els.buttonLabel.innerText = "Stop & Verwerk";
         els.statusText.innerText = "Opname loopt — je kunt rustig vergaderen.";
         els.statusText.className = "text-red-600 font-bold text-base";
-        els.subStatus.innerText = "Elke 5 seconden lokaal veiliggesteld tegen browser- of stroomstoringen.";
+        els.subStatus.innerText = "64 kbps spraakopname • elke 5 seconden lokaal veiliggesteld.";
       } catch (err) {
         alert("Microfoonfout: controleer of je browser microfoontoegang heeft.\n(" + err.message + ")");
       }
@@ -744,9 +689,7 @@
 
     function stopRecording() {
       if (!mediaRecorder || !isRecording) return;
-      if (timerSeconds > 60 && !confirm(`Opname van ${formatTijd(timerSeconds)} stoppen en verwerken tot notulen?`)) {
-        return;
-      }
+      if (timerSeconds > 60 && !confirm(`Opname van ${formatTijd(timerSeconds)} stoppen en verwerken tot notulen?`)) return;
       if (mediaRecorder.state === "paused") mediaRecorder.resume();
       clearInterval(timerInterval);
       isRecording = false;
@@ -762,9 +705,6 @@
       els.stopIcon.classList.add("hidden");
     }
 
-    // ==========================================
-    // CLOUD OVERDRACHT + FRONTEND POLLING
-    // ==========================================
     function setProgress(stepText, subText, pct) {
       const clamped = Math.max(0, Math.min(100, Math.round(pct)));
       els.progressStep.innerText = stepText;
@@ -789,12 +729,10 @@
       els.statusText.className = "text-[#0f4c81] font-bold text-base";
 
       try {
-        // STAP 1: Instellingen ophalen
         setProgress("1/5: Verbinden met Google Workspace...", "Sleutels en rechten ophalen", 5);
         const settings = await callAppsScript({ action: "getSettings" });
         if (!settings.success) throw new Error(settings.error || "Kon instellingen niet laden.");
 
-        // STAP 2: Resumable upload naar Gemini met live voortgang
         setProgress("2/5: Audio uploaden naar Gemini AI...", `Bestand (${formatMB(ctx.blob.size)}) rechtstreeks verzenden`, 12);
         const geminiInit = await fetch(`https://generativelanguage.googleapis.com/upload/v1beta/files?key=${settings.apiKey}`, {
           method: "POST",
@@ -823,16 +761,12 @@
           (ratio) => setProgress("2/5: Audio uploaden naar Gemini AI...", `Verzonden: ${Math.round(ratio * 100)}% van ${formatMB(ctx.blob.size)}`, 12 + ratio * 38)
         );
 
-        // STAP 3: Audio back-up naar Google Drive (en vang directe link op!)
         let audioUrl = "";
         setProgress("3/5: Audio-archief opslaan in Drive...", "Kopie veiligstellen in de archiefmap", 52);
         try {
           const driveInit = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable", {
             method: "POST",
-            headers: {
-              "Authorization": `Bearer ${settings.token}`,
-              "Content-Type": "application/json"
-            },
+            headers: { "Authorization": `Bearer ${settings.token}`, "Content-Type": "application/json" },
             body: JSON.stringify({ name: ctx.fileName, parents: [settings.archiefFolderId] })
           });
           const driveUploadUrl = driveInit.headers.get("Location");
@@ -844,36 +778,22 @@
               ctx.blob,
               (ratio) => setProgress("3/5: Audio-archief opslaan in Drive...", `Archief back-up: ${Math.round(ratio * 100)}%`, 52 + ratio * 18)
             );
-            if (driveFile && driveFile.id) {
-              audioUrl = `https://drive.google.com/file/d/${driveFile.id}/view`;
-            }
+            if (driveFile && driveFile.id) audioUrl = `https://drive.google.com/file/d/${driveFile.id}/view`;
           }
-        } catch (driveErr) {
-          console.warn("Drive audio-archief overgeslagen:", driveErr);
-        }
+        } catch (driveErr) { console.warn("Drive audio-archief overgeslagen:", driveErr); }
 
-        // STAP 4: Frontend Polling tot Gemini de audio heeft geïndexeerd (geen Apps Script timeout!)
         setProgress("4/5: Gemini indexeert audio...", "Bij een 4-uurs meeting kan dit 1 tot 2 minuten duren...", 72);
         let isReady = false;
         for (let attempt = 1; attempt <= 60; attempt++) {
-          const statusRes = await callAppsScript({
-            action: "checkGeminiFile",
-            geminiFileName: geminiFile.file.name
-          });
-          if (statusRes.success && statusRes.state === "ACTIVE") {
-            isReady = true;
-            break;
-          }
-          if (statusRes.state === "FAILED") {
-            throw new Error("Gemini kon het audiobestand niet verwerken.");
-          }
+          const statusRes = await callAppsScript({ action: "checkGeminiFile", geminiFileName: geminiFile.file.name });
+          if (statusRes.success && statusRes.state === "ACTIVE") { isReady = true; break; }
+          if (statusRes.state === "FAILED") throw new Error("Gemini kon het audiobestand niet verwerken.");
           setProgress("4/5: Gemini indexeert audio...", `Status: ${statusRes.state || "PROCESSING"} (controle ${attempt}/60)...`, Math.min(82, 72 + attempt * 0.4));
           await new Promise(r => setTimeout(r, 5000));
         }
         if (!isReady) throw new Error("Gemini deed te lang over het indexeren van het audiobestand.");
 
-        // STAP 5: AI Analyse, Google Doc & HTML-mail genereren
-        setProgress("5/5: Directienotulen & e-mail opstellen...", `Modus: ${ctx.modus === "lang" ? "Lange vergadering (tijdstempels)" : "Volledig transcript"} — even geduld...`, 88);
+        setProgress("5/5: 2-staps AI-analyse & Pro eindredactie...", "Stap A: transcriberen • Stap B: directienotulen & e-mail opstellen...", 88);
         const eindResultaat = await callAppsScript({
           action: "processDirectUpload",
           fileUri: geminiFile.file.uri,
@@ -883,12 +803,11 @@
           vergaderTitel: ctx.vergaderTitel,
           deelnemers: ctx.deelnemers,
           duurTekst: ctx.duurSeconden ? formatTijd(ctx.duurSeconden) : "Geüpload bestand",
+          duurSeconden: ctx.duurSeconden || 0,
           audioUrl: audioUrl
         });
 
-        if (!eindResultaat.success) {
-          throw new Error(eindResultaat.error || "Onbekende fout tijdens genereren van notulen.");
-        }
+        if (!eindResultaat.success) throw new Error(eindResultaat.error || "Onbekende fout tijdens genereren van notulen.");
 
         setProgress("Voltooid!", "Notulen opgeslagen en gemaild.", 100);
         await dbClearAll();
@@ -914,7 +833,7 @@
       els.panelTitle.innerText = "Succesvol Verwerkt";
       els.statusText.innerText = "Notulen opgeslagen & gemaild!";
       els.statusText.className = "text-emerald-700 font-bold text-base";
-      els.subStatus.innerText = `Model: ${res.model || "Gemini AI"}`;
+      els.subStatus.innerText = `AI-pipeline: ${res.model || "Gemini Pro"}`;
 
       finalDocUrl = res.docUrl;
       pendingTasks = res.tasks || [];
@@ -958,9 +877,6 @@
       els.resultBox.classList.remove("hidden");
     }
 
-    // ==========================================
-    // CRASH-RECOVERY CHECK BIJ OPSTARTEN
-    // ==========================================
     async function checkHerstelbareOpname() {
       const meta = await dbGetMeta();
       if (!meta || !meta.sessionId) return;
@@ -989,11 +905,7 @@
           modus: meta.mode === "lang" || (meta.durationSeconds || 0) >= 4500 ? "lang" : "standaard"
         });
       };
-
-      els.recoverDownloadBtn.onclick = () => {
-        triggerDownload(bouwHerstelBlob(), fileName);
-      };
-
+      els.recoverDownloadBtn.onclick = () => triggerDownload(bouwHerstelBlob(), fileName);
       els.recoverDiscardBtn.onclick = async () => {
         if (confirm("Weet je zeker dat je deze opgeslagen opname definitief wilt verwijderen?")) {
           await dbClearAll();
@@ -1002,17 +914,8 @@
       };
     }
 
-    // ==========================================
-    // EVENT LISTENERS
-    // ==========================================
-    els.recordBtn.addEventListener("click", () => {
-      if (!isRecording) startRecording(); else stopRecording();
-    });
-
-    els.pauseBtn.addEventListener("click", () => {
-      if (isPaused) resumeRecording(); else pauseRecording();
-    });
-
+    els.recordBtn.addEventListener("click", () => { if (!isRecording) startRecording(); else stopRecording(); });
+    els.pauseBtn.addEventListener("click", () => { if (isPaused) resumeRecording(); else pauseRecording(); });
     els.pinBtn.addEventListener("click", vraagPin);
 
     els.fileInput.addEventListener("change", async (e) => {
@@ -1029,13 +932,8 @@
       });
     });
 
-    els.retryBtn.addEventListener("click", () => {
-      if (lastUploadContext) startVerwerking(lastUploadContext);
-    });
-
-    els.downloadBackupBtn.addEventListener("click", () => {
-      if (lastUploadContext) triggerDownload(lastUploadContext.blob, lastUploadContext.fileName);
-    });
+    els.retryBtn.addEventListener("click", () => { if (lastUploadContext) startVerwerking(lastUploadContext); });
+    els.downloadBackupBtn.addEventListener("click", () => { if (lastUploadContext) triggerDownload(lastUploadContext.blob, lastUploadContext.fileName); });
 
     els.syncBtn.addEventListener("click", async () => {
       const checkedIndices = Array.from(document.querySelectorAll(".task-cb:checked")).map(cb => Number(cb.dataset.index));
@@ -1056,11 +954,8 @@
       }
     });
 
-    els.newMeetingBtn.addEventListener("click", () => {
-      window.location.reload();
-    });
+    els.newMeetingBtn.addEventListener("click", () => window.location.reload());
 
-    // Initialisatie
     laadMicrofoons();
     checkHerstelbareOpname();
   </script>
