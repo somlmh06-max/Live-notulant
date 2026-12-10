@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
-  <title>RCS Notulist Pro v3.3</title>
+  <title>RCS Notulist Pro v3.4</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/nosleep/0.12.0/NoSleep.min.js"></script>
   <style>
@@ -25,13 +25,13 @@
     <div class="max-w-2xl mx-auto flex flex-wrap justify-between items-center gap-2">
       <div>
         <h1 class="text-xl font-bold tracking-tight">RCS Notulist Pro</h1>
-        <p class="text-xs text-blue-200">Roer College Schöndeln • 2-Staps Pro Engine (v3.3)</p>
+        <p class="text-xs text-blue-200">Roer College Schöndeln • 2-Staps Pro Engine (v3.4)</p>
       </div>
       <div class="flex items-center gap-2">
         <span id="wakelock-badge" class="hidden text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-100 border border-emerald-400/40">
           🟢 Scherm blijft wakker
         </span>
-        <button id="pin-btn" class="text-[11px] px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-blue-100 transition" title="Toegangscode (optioneel)">
+        <button id="pin-btn" class="text-[11px] px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-blue-100 transition" title="Toegangscode (PIN)">
           🔒 PIN
         </button>
       </div>
@@ -40,6 +40,7 @@
 
   <main class="flex-grow max-w-2xl w-full mx-auto p-4 sm:p-6 flex flex-col justify-center space-y-4">
 
+    <!-- Crash-herstel banner -->
     <div id="recovery-banner" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-4 shadow-sm">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -48,15 +49,29 @@
         </div>
         <div class="flex flex-wrap gap-2">
           <button id="recover-upload-btn" class="bg-[#0f4c81] hover:bg-[#0c3c66] text-white text-xs font-bold px-3 py-2 rounded-lg">
-            🔄 Alsnog verwerken
+            ⚡ Direct verwerken
+          </button>
+          <button id="recover-queue-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-2 rounded-lg">
+            🌙 Nachtbatch
           </button>
           <button id="recover-download-btn" class="bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold px-3 py-2 rounded-lg">
-            ⬇️ Download back-up
+            ⬇️ Download
           </button>
           <button id="recover-discard-btn" class="text-xs text-amber-700 hover:text-red-600 px-2 py-2 font-semibold">
             Wissen
           </button>
         </div>
+      </div>
+    </div>
+
+    <!-- Bevestigingsbanner na opslaan voor nachtbatch of verwijderen -->
+    <div id="toast-banner" class="hidden rounded-2xl p-4 shadow-sm border text-sm">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 id="toast-title" class="font-bold"></h3>
+          <p id="toast-body" class="text-xs mt-0.5"></p>
+        </div>
+        <button id="toast-close-btn" class="text-xs font-bold opacity-70 hover:opacity-100 px-1.5 py-0.5">✕</button>
       </div>
     </div>
 
@@ -107,7 +122,7 @@
             </div>
           </div>
 
-          <div>
+          <div id="mic-row">
             <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Microfoon</label>
             <select id="mic-select" class="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-[#0f4c81]">
               <option value="">Standaard microfoon</option>
@@ -143,6 +158,68 @@
           </div>
         </div>
 
+        <!-- NIEUW in v3.4: 3-keuzepaneel direct na de opname -->
+        <div id="post-record-box" class="hidden space-y-3 border-t border-slate-200 pt-5">
+          <div class="bg-blue-50/70 border border-blue-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-bold uppercase tracking-wider text-[#0f4c81]">Opname staat klaar</div>
+              <div id="post-record-summary" class="text-xs text-slate-600 mt-0.5"></div>
+            </div>
+            <button id="post-download-btn" type="button" class="text-[11px] font-semibold text-[#0f4c81] hover:underline">
+              💾 Lokale kopie downloaden
+            </button>
+          </div>
+
+          <div class="space-y-2.5">
+            <button id="choice-process-btn" type="button"
+              class="w-full text-left bg-[#0f4c81] hover:bg-[#0c3c66] text-white p-4 rounded-xl shadow transition flex items-center justify-between gap-3">
+              <div>
+                <div class="font-bold text-sm">1. Opname verwerken en notulen maken</div>
+                <div class="text-xs text-blue-100 mt-0.5">Direct transcriberen, uitwerken naar Google Doc &amp; mailen</div>
+              </div>
+              <span class="text-xl shrink-0">⚡</span>
+            </button>
+
+            <button id="choice-queue-btn" type="button"
+              class="w-full text-left bg-indigo-600 hover:bg-indigo-700 text-white p-4 rounded-xl shadow transition flex items-center justify-between gap-3">
+              <div>
+                <div class="font-bold text-sm">2. Opname opslaan en nieuwe opname maken</div>
+                <div class="text-xs text-indigo-100 mt-0.5">Veilig naar Drive-archief — notulen worden 's nachts in batch verwerkt</div>
+              </div>
+              <span class="text-xl shrink-0">🌙</span>
+            </button>
+
+            <button id="choice-delete-btn" type="button"
+              class="w-full text-left bg-white hover:bg-red-50 text-red-700 border border-red-200 p-3.5 rounded-xl transition flex items-center justify-between gap-3">
+              <div>
+                <div class="font-bold text-sm">3. Opname verwijderen</div>
+                <div class="text-xs text-red-500 mt-0.5">Wist deze opname definitief uit je browser (met bevestiging)</div>
+              </div>
+              <span class="text-lg shrink-0">🗑️</span>
+            </button>
+          </div>
+
+          <!-- Bevestigingsvraag voor verwijderen -->
+          <div id="delete-confirm-box" class="hidden bg-red-50 border-2 border-red-300 rounded-xl p-4 space-y-3">
+            <div>
+              <div class="text-sm font-bold text-red-900">⚠️ Weet je het zeker?</div>
+              <p id="delete-confirm-text" class="text-xs text-red-800 mt-1">
+                Deze opname wordt definitief verwijderd en kan niet worden hersteld.
+              </p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="confirm-delete-yes-btn" type="button"
+                class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg shadow-sm">
+                Ja, definitief verwijderen
+              </button>
+              <button id="confirm-delete-cancel-btn" type="button"
+                class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold px-4 py-2.5 rounded-lg">
+                Annuleren
+              </button>
+            </div>
+          </div>
+        </div>
+
         <div id="controls-container" class="flex flex-col items-center justify-center py-2">
           <div class="flex items-center justify-center gap-6">
             <button id="pause-btn" class="w-16 h-16 bg-amber-500 hover:bg-amber-600 text-white rounded-full items-center justify-center shadow-lg transition hidden" title="Pauzeren / Hervatten">
@@ -172,6 +249,9 @@
           <div class="flex flex-wrap gap-2">
             <button id="retry-btn" class="bg-[#0f4c81] hover:bg-[#0c3c66] text-white text-xs font-bold px-4 py-2.5 rounded-lg">
               🔄 Opnieuw proberen
+            </button>
+            <button id="error-to-choices-btn" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold px-4 py-2.5 rounded-lg">
+              ← Terug naar keuzemenu
             </button>
             <button id="download-backup-btn" class="bg-white hover:bg-red-100 text-red-800 border border-red-300 text-xs font-bold px-4 py-2.5 rounded-lg">
               💾 Download audio naar laptop
@@ -220,7 +300,7 @@
   </main>
 
   <footer class="text-center py-3 text-[11px] text-slate-400 border-t border-slate-200 bg-white">
-    Roer College Schöndeln • Strikt Vertrouwelijk • RCS Notulist Pro v3.3
+    Roer College Schöndeln • Strikt Vertrouwelijk • RCS Notulist Pro v3.4
   </footer>
 
   <script>
@@ -247,7 +327,9 @@
     let vuAnimFrame = null;
     let lastSoundTimestamp = Date.now();
 
+    let pendingRecording = null;      // Opname die wacht op keuze 1 / 2 / 3
     let lastUploadContext = null;
+    let lastUploadAction = "process"; // "process" of "queue"
     let finalDocUrl = "";
     let pendingTasks = [];
 
@@ -275,9 +357,20 @@
       progressBar: document.getElementById('progress-bar'),
       uploadBox: document.getElementById('upload-box'),
       fileInput: document.getElementById('file-input'),
+      postRecordBox: document.getElementById('post-record-box'),
+      postRecordSummary: document.getElementById('post-record-summary'),
+      postDownloadBtn: document.getElementById('post-download-btn'),
+      choiceProcessBtn: document.getElementById('choice-process-btn'),
+      choiceQueueBtn: document.getElementById('choice-queue-btn'),
+      choiceDeleteBtn: document.getElementById('choice-delete-btn'),
+      deleteConfirmBox: document.getElementById('delete-confirm-box'),
+      deleteConfirmText: document.getElementById('delete-confirm-text'),
+      confirmDeleteYesBtn: document.getElementById('confirm-delete-yes-btn'),
+      confirmDeleteCancelBtn: document.getElementById('confirm-delete-cancel-btn'),
       errorBox: document.getElementById('error-box'),
       errorMessage: document.getElementById('error-message'),
       retryBtn: document.getElementById('retry-btn'),
+      errorToChoicesBtn: document.getElementById('error-to-choices-btn'),
       downloadBackupBtn: document.getElementById('download-backup-btn'),
       resultBox: document.getElementById('result-box'),
       resultTitle: document.getElementById('result-title'),
@@ -301,8 +394,13 @@
       recoveryBanner: document.getElementById('recovery-banner'),
       recoveryInfo: document.getElementById('recovery-info'),
       recoverUploadBtn: document.getElementById('recover-upload-btn'),
+      recoverQueueBtn: document.getElementById('recover-queue-btn'),
       recoverDownloadBtn: document.getElementById('recover-download-btn'),
-      recoverDiscardBtn: document.getElementById('recover-discard-btn')
+      recoverDiscardBtn: document.getElementById('recover-discard-btn'),
+      toastBanner: document.getElementById('toast-banner'),
+      toastTitle: document.getElementById('toast-title'),
+      toastBody: document.getElementById('toast-body'),
+      toastCloseBtn: document.getElementById('toast-close-btn')
     };
 
     const DB_NAME = "RCSNotulistDB_v3";
@@ -369,9 +467,13 @@
     async function dbClearAll() {
       try {
         const db = await openDB();
-        const tx = db.transaction(["chunks", "meta"], "readwrite");
-        tx.objectStore("chunks").clear();
-        tx.objectStore("meta").clear();
+        await new Promise((resolve) => {
+          const tx = db.transaction(["chunks", "meta"], "readwrite");
+          tx.objectStore("chunks").clear();
+          tx.objectStore("meta").clear();
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        });
       } catch (e) {}
     }
 
@@ -395,7 +497,6 @@
       els.wakeLockBadge.classList.add("hidden");
     }
 
-    // Activeer NoSleep / AudioContext alsnog bij de eerste muisklik na auto-start
     document.addEventListener("click", () => {
       if (isRecording || isProcessing) {
         try { noSleep.enable(); } catch (e) {}
@@ -410,11 +511,26 @@
     });
 
     window.addEventListener("beforeunload", (e) => {
-      if (isRecording || isProcessing) {
+      if (isRecording || isProcessing || pendingRecording) {
         e.preventDefault();
-        e.returnValue = "Er loopt nog een opname of upload. Weet je zeker dat je wilt afsluiten?";
+        e.returnValue = "Er staat nog een actieve of onverwerkte opname open. Weet je zeker dat je wilt afsluiten?";
       }
     });
+
+    function toonToast(type, titel, tekst) {
+      els.toastTitle.innerText = titel;
+      els.toastBody.innerText = tekst;
+      if (type === "success") {
+        els.toastBanner.className = "bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-2xl p-4 shadow-sm text-sm";
+      } else {
+        els.toastBanner.className = "bg-slate-50 border border-slate-300 text-slate-800 rounded-2xl p-4 shadow-sm text-sm";
+      }
+      els.toastBanner.classList.remove("hidden");
+    }
+
+    function verbergToast() {
+      els.toastBanner.classList.add("hidden");
+    }
 
     async function laadMicrofoons() {
       if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
@@ -437,9 +553,7 @@
       try {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         audioCtx = new AudioContextClass();
-        if (audioCtx.state === "suspended") {
-          audioCtx.resume().catch(() => {});
-        }
+        if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
         const source = audioCtx.createMediaStreamSource(stream);
         analyser = audioCtx.createAnalyser();
         analyser.fftSize = 256;
@@ -523,9 +637,15 @@
     }
 
     function getPin() { return localStorage.getItem("rcs_notulist_pin") || ""; }
+    function updatePinBadge() {
+      els.pinBtn.innerText = getPin() ? "🔒 PIN actief" : "🔒 PIN";
+    }
     function vraagPin() {
-      const p = prompt("Voer je optionele toegangscode (PIN) in (laat leeg als je geen APP_PIN hebt ingesteld):", getPin());
-      if (p !== null) localStorage.setItem("rcs_notulist_pin", p.trim());
+      const p = prompt("Voer je toegangscode (PIN) in:", getPin());
+      if (p !== null) {
+        localStorage.setItem("rcs_notulist_pin", p.trim());
+        updatePinBadge();
+      }
     }
 
     async function callAppsScript(payload) {
@@ -582,8 +702,83 @@
       return (bestandsGrootteBytes || 0) >= 25 * 1024 * 1024 ? "lang" : "standaard";
     }
 
+    function resetNaarStartScherm(clearFields = true) {
+      pendingRecording = null;
+      lastUploadContext = null;
+      memoryChunks = [];
+      totalBytesRecorded = 0;
+      timerSeconds = 0;
+      isRecording = false;
+      isPaused = false;
+      isProcessing = false;
+
+      if (clearFields) {
+        els.inputTitle.value = "";
+        els.inputParticipants.value = "";
+        els.inputMode.value = "auto";
+        els.fileInput.value = "";
+      }
+
+      els.timer.innerText = "00:00:00";
+      els.timer.classList.add("hidden");
+      els.timer.classList.remove("text-amber-500");
+      els.sizeIndicator.classList.add("hidden");
+      els.liveDot.classList.add("hidden");
+      els.progressContainer.classList.add("hidden");
+      els.progressBar.style.width = "0%";
+      els.progressBar.classList.remove("animate-pulse");
+      els.postRecordBox.classList.add("hidden");
+      els.deleteConfirmBox.classList.add("hidden");
+      els.errorBox.classList.add("hidden");
+      els.resultBox.classList.add("hidden");
+      els.meetingOptions.classList.remove("hidden");
+      els.controlsContainer.classList.remove("hidden");
+      els.uploadBox.classList.remove("hidden");
+      els.panelTitle.innerText = "Vergadering Opnemen";
+      els.buttonLabel.innerText = "Start Opname";
+      els.statusText.innerText = "Klik op de rode knop om te starten.";
+      els.statusText.className = "text-slate-700 font-semibold text-base";
+      els.subStatus.innerText = "Hoge spraakkwaliteit (64 kbps) met 5-sec lokale crash-back-up (~115 MB per 4 uur).";
+    }
+
+    // Toont het 3-keuzemenu direct na stoppen opname of bestand selecteren
+    function toonKeuzeMenuNaOpname(ctx) {
+      pendingRecording = ctx;
+      lastUploadContext = ctx;
+
+      const duurLabel = ctx.duurSeconden > 0 ? `Duur: ${formatTijd(ctx.duurSeconden)}` : "Audiobestand";
+      const grootteLabel = formatMB(ctx.blob.size);
+      els.postRecordSummary.innerText = `${duurLabel} • ${grootteLabel} • Vul hierboven evt. nog onderwerp of deelnemers aan.`;
+      els.deleteConfirmText.innerText = `Deze opname (${duurLabel}, ${grootteLabel}) wordt definitief verwijderd uit je browser en kan niet worden hersteld.`;
+
+      els.recoveryBanner.classList.add("hidden");
+      els.errorBox.classList.add("hidden");
+      els.resultBox.classList.add("hidden");
+      els.progressContainer.classList.add("hidden");
+      els.controlsContainer.classList.add("hidden");
+      els.uploadBox.classList.add("hidden");
+      els.deleteConfirmBox.classList.add("hidden");
+      els.meetingOptions.classList.remove("hidden");
+      els.postRecordBox.classList.remove("hidden");
+
+      els.panelTitle.innerText = "Opname Gestopt — Kies Vervolgactie";
+      els.statusText.innerText = "Wat wil je met deze opname doen?";
+      els.statusText.className = "text-[#0f4c81] font-bold text-base";
+      els.subStatus.innerText = "Je audio staat veilig lokaal opgeslagen totdat je hieronder kiest.";
+    }
+
+    function leesActueleMetagegevens(ctx) {
+      return {
+        ...ctx,
+        vergaderTitel: els.inputTitle.value.trim(),
+        deelnemers: els.inputParticipants.value.trim(),
+        modus: bepaalModus(ctx.duurSeconden || 0, ctx.blob.size)
+      };
+    }
+
     async function startRecording(isAutoStart = false) {
       try {
+        verbergToast();
         const isRoomMode = els.audioProfile.value === "room";
         const audioConstraint = {
           echoCancellation: !isRoomMode,
@@ -602,6 +797,7 @@
 
         mediaRecorder = new MediaRecorder(activeStream, options);
         memoryChunks = [];
+        pendingRecording = null;
         totalBytesRecorded = 0;
         currentSessionId = "sess_" + Date.now();
         timerSeconds = 0;
@@ -628,18 +824,31 @@
 
         mediaRecorder.onstop = async () => {
           stopVuMeter();
+          await disableWakeLock();
+
           const rawMime = mediaRecorder.mimeType || "audio/webm";
           const ext = rawMime.includes("mp4") ? "mp4" : "webm";
           const datum = new Date().toISOString().slice(0, 10);
           const fileName = `RCS_Opname_${datum}_${Date.now()}.${ext}`;
           const schoneMime = bepaalSchoneMimeType(rawMime, fileName);
 
+          // Sla definitieve duur en velden nog op in IndexedDB als vangnet
+          await dbSaveMeta({
+            sessionId: currentSessionId,
+            mimeType: schoneMime,
+            startedAt: Date.now() - timerSeconds * 1000,
+            durationSeconds: timerSeconds,
+            title: els.inputTitle.value.trim(),
+            participants: els.inputParticipants.value.trim(),
+            mode: els.inputMode.value
+          });
+
           let chunks = await dbGetChunks(currentSessionId);
           if (!chunks || chunks.length === 0) chunks = memoryChunks;
 
           const blob = new Blob(chunks, { type: schoneMime });
 
-          await startVerwerking({
+          toonKeuzeMenuNaOpname({
             blob,
             fileName,
             mimeType: schoneMime,
@@ -678,6 +887,7 @@
         }, 1000);
 
         els.recoveryBanner.classList.add("hidden");
+        els.postRecordBox.classList.add("hidden");
         els.errorBox.classList.add("hidden");
         els.resultBox.classList.add("hidden");
         els.uploadBox.classList.add("hidden");
@@ -690,7 +900,7 @@
         els.micIcon.classList.add("hidden");
         els.stopIcon.classList.remove("hidden");
         els.panelTitle.innerText = isAutoStart ? "Direct Gestart • Opname Actief" : "Opname Actief";
-        els.buttonLabel.innerText = "Stop & Verwerk";
+        els.buttonLabel.innerText = "Stop Opname";
         els.statusText.innerText = "Opname loopt — je kunt rustig vergaderen.";
         els.statusText.className = "text-red-600 font-bold text-base";
         els.subStatus.innerText = "64 kbps spraakopname • elke 5 seconden lokaal veiliggesteld.";
@@ -735,7 +945,7 @@
 
     function stopRecording() {
       if (!mediaRecorder || !isRecording) return;
-      if (timerSeconds > 60 && !confirm(`Opname van ${formatTijd(timerSeconds)} stoppen en verwerken tot notulen?`)) return;
+      if (timerSeconds > 60 && !confirm(`Opname van ${formatTijd(timerSeconds)} stoppen? Hierna kies je of je direct verwerkt, opslaat voor de nachtbatch of verwijdert.`)) return;
       if (mediaRecorder.state === "paused") mediaRecorder.resume();
       clearInterval(timerInterval);
       isRecording = false;
@@ -760,11 +970,48 @@
       els.subStatus.innerText = subText;
     }
 
+    // Gedeelde helper: uploadt audio veilig naar Drive-archiefmap
+    async function uploadAudioNaarDrive(ctx, settings, schoneMimeType, startPct, spanPct, stepLabel) {
+      if (ctx.driveFileId && ctx.audioDriveUrl) {
+        return { id: ctx.driveFileId, url: ctx.audioDriveUrl };
+      }
+
+      const driveInit = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable", {
+        method: "POST",
+        headers: {
+          "Authorization": "Bearer " + settings.token,
+          "Content-Type": "application/json; charset=UTF-8",
+          "X-Upload-Content-Type": schoneMimeType,
+          "X-Upload-Content-Length": String(ctx.blob.size)
+        },
+        body: JSON.stringify({ name: ctx.fileName, parents: [settings.archiefFolderId] })
+      });
+      if (!driveInit.ok) throw new Error("Drive archivering geweigerd (" + driveInit.status + ").");
+
+      const driveUploadUrl = driveInit.headers.get("Location");
+      const driveResult = await uploadWithProgress(
+        driveUploadUrl, "PUT", { "Content-Type": schoneMimeType }, ctx.blob,
+        (frac) => setProgress(stepLabel, `${Math.round(frac * 100)}% van ${formatMB(ctx.blob.size)}`, startPct + frac * spanPct)
+      );
+
+      if (!driveResult || !driveResult.id) {
+        throw new Error("Geen Google Drive bestands-ID ontvangen na upload.");
+      }
+
+      const audioUrl = `https://drive.google.com/file/d/${driveResult.id}/view`;
+      ctx.driveFileId = driveResult.id;
+      ctx.audioDriveUrl = audioUrl;
+      return { id: driveResult.id, url: audioUrl };
+    }
+
+    // KEUZE 1: Direct verwerken en notulen maken
     async function startVerwerking(ctx) {
       lastUploadContext = ctx;
+      lastUploadAction = "process";
       isProcessing = true;
       await enableWakeLock();
 
+      els.postRecordBox.classList.add("hidden");
       els.errorBox.classList.add("hidden");
       els.resultBox.classList.add("hidden");
       els.uploadBox.classList.add("hidden");
@@ -782,29 +1029,7 @@
         if (!settings.success) throw new Error(settings.error || "Kon instellingen niet laden.");
 
         setProgress("2/5: Audio veilig archiveren in Drive...", `Bestand (${formatMB(ctx.blob.size)}) opslaan in archiefmap`, 10);
-        let audioDriveUrl = ctx.audioDriveUrl || "";
-        if (!audioDriveUrl) {
-          const driveInit = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable", {
-            method: "POST",
-            headers: {
-              "Authorization": "Bearer " + settings.token,
-              "Content-Type": "application/json; charset=UTF-8",
-              "X-Upload-Content-Type": schoneMimeType,
-              "X-Upload-Content-Length": String(ctx.blob.size)
-            },
-            body: JSON.stringify({ name: ctx.fileName, parents: [settings.archiefFolderId] })
-          });
-          if (!driveInit.ok) throw new Error("Drive archivering geweigerd (" + driveInit.status + ").");
-          const driveUploadUrl = driveInit.headers.get("Location");
-          const driveResult = await uploadWithProgress(
-            driveUploadUrl, "PUT", { "Content-Type": schoneMimeType }, ctx.blob,
-            (frac) => setProgress("2/5: Audio archiveren in Drive...", `${Math.round(frac * 100)}% van ${formatMB(ctx.blob.size)}`, 10 + frac * 30)
-          );
-          if (driveResult && driveResult.id) {
-            audioDriveUrl = `https://drive.google.com/file/d/${driveResult.id}/view`;
-            ctx.audioDriveUrl = audioDriveUrl;
-          }
-        }
+        const driveInfo = await uploadAudioNaarDrive(ctx, settings, schoneMimeType, 10, 30, "2/5: Audio archiveren in Drive...");
 
         let geminiFileUri = ctx.geminiFileUri || "";
         let geminiFileName = ctx.geminiFileName || "";
@@ -867,7 +1092,7 @@
           deelnemers: ctx.deelnemers,
           duurTekst: ctx.duurSeconden ? formatTijd(ctx.duurSeconden) : `Upload (${formatMB(ctx.blob.size)})`,
           duurSeconden: ctx.duurSeconden || 0,
-          audioUrl: audioDriveUrl
+          audioUrl: driveInfo.url
         });
 
         els.progressBar.classList.remove("animate-pulse");
@@ -875,6 +1100,7 @@
 
         setProgress("Klaar!", "Document opgeslagen en e-mail verzonden.", 100);
         await dbClearAll();
+        pendingRecording = null;
         isProcessing = false;
         await disableWakeLock();
         toonResultaat(aiData);
@@ -887,6 +1113,73 @@
         els.statusText.innerText = "Er ging iets mis tijdens de overdracht.";
         els.statusText.className = "text-red-600 font-bold text-base";
         els.subStatus.innerText = "Je volledige audio-opname staat nog veilig in je browser. Klik op 'Opnieuw proberen' of sla een lokale back-up op.";
+        els.errorMessage.innerText = err.message || String(err);
+        els.errorBox.classList.remove("hidden");
+      }
+    }
+
+    // KEUZE 2: Opslaan in Drive voor de nachtbatch & direct klaar voor nieuwe opname
+    async function startOpslaanVoorNachtbatch(ctx) {
+      lastUploadContext = ctx;
+      lastUploadAction = "queue";
+      isProcessing = true;
+      await enableWakeLock();
+
+      els.postRecordBox.classList.add("hidden");
+      els.errorBox.classList.add("hidden");
+      els.resultBox.classList.add("hidden");
+      els.uploadBox.classList.add("hidden");
+      els.controlsContainer.classList.add("hidden");
+      els.meetingOptions.classList.add("hidden");
+      els.progressContainer.classList.remove("hidden");
+      els.panelTitle.innerText = "Opslaan voor Nachtbatch";
+      els.statusText.className = "text-indigo-700 font-bold text-base";
+
+      try {
+        const schoneMimeType = bepaalSchoneMimeType(ctx.mimeType, ctx.fileName);
+
+        setProgress("1/3: Verbinden met Google Drive...", "Toegang controleren", 10);
+        const settings = await callAppsScript({ action: "getSettings" });
+        if (!settings.success) throw new Error(settings.error || "Kon instellingen niet laden.");
+
+        setProgress("2/3: Audio uploaden naar Drive-archief...", `Bestand (${formatMB(ctx.blob.size)}) veilig opslaan`, 20);
+        const driveInfo = await uploadAudioNaarDrive(ctx, settings, schoneMimeType, 20, 65, "2/3: Audio uploaden naar Drive-archief...");
+
+        setProgress("3/3: Opname inplannen voor nachtbatch...", "Metadata en wachtrijmarkering vastleggen", 90);
+        const queueRes = await callAppsScript({
+          action: "queueForNightBatch",
+          driveFileId: driveInfo.id,
+          audioUrl: driveInfo.url,
+          fileName: ctx.fileName,
+          mimeType: schoneMimeType,
+          vergaderTitel: ctx.vergaderTitel,
+          deelnemers: ctx.deelnemers,
+          modus: ctx.modus,
+          duurSeconden: ctx.duurSeconden || 0,
+          duurTekst: ctx.duurSeconden ? formatTijd(ctx.duurSeconden) : `Upload (${formatMB(ctx.blob.size)})`
+        });
+
+        if (!queueRes.success) throw new Error(queueRes.error || "Kon opname niet in de nachtwachtrij plaatsen.");
+
+        setProgress("Opgeslagen!", "Klaar voor een nieuwe opname.", 100);
+        await dbClearAll();
+        await disableWakeLock();
+
+        const naamLabel = ctx.vergaderTitel ? `"${ctx.vergaderTitel}"` : ctx.fileName;
+        const aantal = queueRes.queueCount || 1;
+        resetNaarStartScherm(true);
+        toonToast(
+          "success",
+          "🌙 Opname opgeslagen voor de nachtbatch!",
+          `${naamLabel} staat veilig in Google Drive (${aantal} opname${aantal === 1 ? "" : "s"} in de wachtrij voor vannacht). Je kunt direct een nieuwe opname starten.`
+        );
+      } catch (err) {
+        isProcessing = false;
+        await disableWakeLock();
+        els.panelTitle.innerText = "Opslaan Gepauzeerd";
+        els.statusText.innerText = "Opslaan voor de nachtbatch is onderbroken.";
+        els.statusText.className = "text-red-600 font-bold text-base";
+        els.subStatus.innerText = "Je volledige opname staat nog veilig in je browser. Klik op 'Opnieuw proberen' of kies een andere optie.";
         els.errorMessage.innerText = err.message || String(err);
         els.errorBox.classList.remove("hidden");
       }
@@ -940,15 +1233,51 @@
       els.resultBox.classList.remove("hidden");
     }
 
+    // Event listeners: opnemen, pauzeren, PIN, toast
     els.recordBtn.addEventListener("click", () => { if (!isRecording) startRecording(false); else stopRecording(); });
     els.pauseBtn.addEventListener("click", () => { if (!isPaused) pauseRecording(); else resumeRecording(); });
     els.pinBtn.addEventListener("click", vraagPin);
+    els.toastCloseBtn.addEventListener("click", verbergToast);
 
+    // Event listeners: 3 keuzes na opname
+    els.choiceProcessBtn.addEventListener("click", () => {
+      if (!pendingRecording) return;
+      startVerwerking(leesActueleMetagegevens(pendingRecording));
+    });
+
+    els.choiceQueueBtn.addEventListener("click", () => {
+      if (!pendingRecording) return;
+      startOpslaanVoorNachtbatch(leesActueleMetagegevens(pendingRecording));
+    });
+
+    els.choiceDeleteBtn.addEventListener("click", () => {
+      els.deleteConfirmBox.classList.remove("hidden");
+      els.deleteConfirmBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+
+    els.confirmDeleteCancelBtn.addEventListener("click", () => {
+      els.deleteConfirmBox.classList.add("hidden");
+    });
+
+    els.confirmDeleteYesBtn.addEventListener("click", async () => {
+      await dbClearAll();
+      resetNaarStartScherm(true);
+      toonToast("info", "🗑️ Opname definitief verwijderd", "De opname is gewist. Je kunt direct een nieuwe opname starten.");
+    });
+
+    els.postDownloadBtn.addEventListener("click", () => {
+      if (pendingRecording && pendingRecording.blob) {
+        triggerDownload(pendingRecording.blob, pendingRecording.fileName);
+      }
+    });
+
+    // Bestaand bestand uploaden -> opent ook netjes het 3-keuzemenu
     els.fileInput.addEventListener("change", (e) => {
       if (e.target.files && e.target.files.length > 0) {
+        verbergToast();
         const f = e.target.files[0];
         const schoneMime = bepaalSchoneMimeType(f.type, f.name);
-        startVerwerking({
+        toonKeuzeMenuNaOpname({
           blob: f,
           fileName: f.name,
           mimeType: schoneMime,
@@ -960,11 +1289,31 @@
       }
     });
 
-    els.retryBtn.addEventListener("click", () => { if (lastUploadContext) startVerwerking(lastUploadContext); });
-    els.downloadBackupBtn.addEventListener("click", () => {
-      if (lastUploadContext && lastUploadContext.blob) triggerDownload(lastUploadContext.blob, lastUploadContext.fileName);
+    // Foutafhandeling knoppen
+    els.retryBtn.addEventListener("click", () => {
+      if (!lastUploadContext) return;
+      if (lastUploadAction === "queue") {
+        startOpslaanVoorNachtbatch(lastUploadContext);
+      } else {
+        startVerwerking(lastUploadContext);
+      }
     });
 
+    els.errorToChoicesBtn.addEventListener("click", () => {
+      if (lastUploadContext) {
+        toonKeuzeMenuNaOpname(lastUploadContext);
+      } else {
+        resetNaarStartScherm(false);
+      }
+    });
+
+    els.downloadBackupBtn.addEventListener("click", () => {
+      if (lastUploadContext && lastUploadContext.blob) {
+        triggerDownload(lastUploadContext.blob, lastUploadContext.fileName);
+      }
+    });
+
+    // Google Tasks synchronisatie
     els.syncBtn.addEventListener("click", async () => {
       const checked = Array.from(document.querySelectorAll(".task-cb:checked")).map(cb => pendingTasks[Number(cb.dataset.idx)]);
       if (checked.length === 0) return alert("Selecteer minimaal één actiepunt.");
@@ -989,6 +1338,7 @@
       window.location.href = window.location.pathname;
     });
 
+    // Crash-herstel bij heropenen browser
     async function checkHerstelOpname() {
       const meta = await dbGetMeta();
       if (!meta || !meta.sessionId) return;
@@ -1006,10 +1356,9 @@
       const fileName = `RCS_Herstel_${new Date(meta.startedAt || Date.now()).toISOString().slice(0, 10)}.${ext}`;
       const schoneMime = bepaalSchoneMimeType(meta.mimeType, fileName);
 
-      els.recoverUploadBtn.onclick = () => {
-        els.recoveryBanner.classList.add("hidden");
+      function maakHerstelContext() {
         const blob = new Blob(chunks, { type: schoneMime });
-        startVerwerking({
+        return {
           blob,
           fileName,
           mimeType: schoneMime,
@@ -1017,7 +1366,17 @@
           vergaderTitel: meta.title || els.inputTitle.value.trim(),
           deelnemers: meta.participants || els.inputParticipants.value.trim(),
           modus: meta.mode === "lang" || (meta.durationSeconds || 0) >= 4500 ? "lang" : "standaard"
-        });
+        };
+      }
+
+      els.recoverUploadBtn.onclick = () => {
+        els.recoveryBanner.classList.add("hidden");
+        startVerwerking(maakHerstelContext());
+      };
+
+      els.recoverQueueBtn.onclick = () => {
+        els.recoveryBanner.classList.add("hidden");
+        startOpslaanVoorNachtbatch(maakHerstelContext());
       };
 
       els.recoverDownloadBtn.onclick = () => {
@@ -1034,6 +1393,7 @@
     }
 
     (async function init() {
+      updatePinBadge();
       await laadMicrofoons();
       await checkHerstelOpname();
 
